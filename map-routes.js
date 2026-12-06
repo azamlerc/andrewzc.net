@@ -21,11 +21,22 @@
     };
   }
 
+  function geometryPoints({ type, coordinates }) {
+    if (!Array.isArray(coordinates) || !["LineString", "MultiLineString"].includes(type)) return null;
+    const lines = type === "LineString" ? [coordinates] : coordinates;
+    if (!lines.length || lines.some(line => !Array.isArray(line) || line.length < 2)) return null;
+    const points = lines.map(line => line.map(position => getLatLong({
+      location: { type: "Point", coordinates: position },
+    })));
+    if (points.some(line => line.some(point => !point))) return null;
+    return type === "LineString" ? points[0] : points;
+  }
+
   async function draw(map, { routes = [], entities = [] }, defaults = {}) {
     const byRef = new Map(entities.map(entity => [JSON.stringify([entity.list, entity.key]), entity]));
     const layer = L.layerGroup().addTo(map);
     let geodesicAvailable = true;
-    if (routes.some(route => route.path?.kind === "great-circle")) {
+    if (routes.some(route => !route.geometry && route.path?.kind === "great-circle")) {
       try {
         geodesicPromise ||= loadScript("https://unpkg.com/leaflet.geodesic@2.7.2/dist/leaflet.geodesic.umd.min.js");
         await geodesicPromise;
@@ -35,16 +46,17 @@
       }
     }
     for (const route of routes) {
+      const hasGeometry = route.geometry != null;
       const stops = Array.isArray(route.stops) ? route.stops : [];
-      const points = stops.map(stop => getLatLong(byRef.get(JSON.stringify([stop?.list, stop?.key])) || stop));
-      // Never join across a missing intermediate stop and invent a connection.
-      if (points.length < 2 || points.some(point => !point)) {
-        console.warn("Route has missing endpoint coordinates:", route.key);
+      const points = hasGeometry ? geometryPoints(route.geometry) :
+        stops.map(stop => getLatLong(byRef.get(JSON.stringify([stop?.list, stop?.key])) || stop));
+      if (hasGeometry ? !points : points.length < 2 || points.some(point => !point)) {
+        console.warn("Route has invalid or missing coordinates:", route.key);
         continue;
       }
-      const greatCircle = route.path?.kind === "great-circle";
+      const greatCircle = !hasGeometry && route.path?.kind === "great-circle";
       if (greatCircle && !geodesicAvailable) continue;
-      if (route.path?.kind && !["straight", "great-circle"].includes(route.path.kind)) {
+      if (!hasGeometry && route.path?.kind && !["straight", "great-circle"].includes(route.path.kind)) {
         console.warn("Unsupported route path:", route.key, route.path.kind);
         continue;
       }
@@ -52,7 +64,9 @@
         ? L.geodesic([points], { ...style(route, defaults), wrap: true, steps: 4 })
         : L.polyline(points, style(route, defaults));
       const label = document.createElement("span");
-      label.textContent = `${route.name || route.key}${typeof route.been === "boolean" ? ` · ${route.been ? "Travelled" : "Planned"}` : ""}`;
+      const status = route.mode === "river" ? (route.been ? "Visited" : "Unvisited")
+        : (route.been ? "Travelled" : "Planned");
+      label.textContent = `${route.name || route.key}${typeof route.been === "boolean" ? ` · ${status}` : ""}`;
       line.bindTooltip(label).addTo(layer);
     }
     return layer;
