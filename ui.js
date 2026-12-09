@@ -247,12 +247,15 @@
     }
 
     const label = entity.name ?? entity.key ?? "";
+    const rowAnchor = entity.key && opts.sectionKey && opts.sectionKey !== entity.list
+      ? `${opts.sectionKey}:${entity.key}`
+      : entity.key;
 
     // Keep an anchor even without an external link so results edit mode can
     // switch its destination to the entity editor, just like page.html.
     const a = el("a", {
       href: entity.link || "#",
-      id: entity.key || null,
+      id: rowAnchor || null,
       className: "resultsEntityLabel",
       "data-entity-key": entity.key || null,
       "data-entity-list": entity.list || null,
@@ -260,8 +263,14 @@
     a.textContent = label;
     row.appendChild(a);
 
-    // Reference (dark, like old output)
-    if (entity.reference) {
+    // Several artists (e.g. Multiple Bands): each links to its artist page.
+    if (Array.isArray(entity.references) && entity.references.length) {
+      entity.references.forEach((name, i) => {
+        row.appendChild(document.createTextNode(i ? " / " : " "));
+        row.appendChild(el("a", { href: `artist.html?name=${encodeURIComponent(name)}`, className: "dark", text: name }));
+      });
+    } else if (entity.reference) {
+      // Reference (dark, like old output)
       row.appendChild(document.createTextNode(" "));
       row.appendChild(el("span", { className: "dark", text: entity.reference }));
     }

@@ -191,6 +191,11 @@ a {
 	color: #999;
 }
 
+.projectYearHeader {
+	font-size: inherit;
+	font-weight: bold;
+}
+
 .portfolio h1 {
 	font: 36pt Avenir; 
 	margin-bottom: 0pt;
@@ -682,6 +687,10 @@ a {
   body {
   	background-color: black;
   }
+
+	#map {
+		background-color: #2d353b; /* Match the ocean while dark tiles load. */
+	}
 
 	.headline {
 		color: white;

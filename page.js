@@ -832,7 +832,7 @@ function renderReference(reference, listCtx) {
   }
 
   if (listCtx.tags.includes("artist-reference")) {
-    return el("a", { href: `artist.html?id=${encodeURIComponent(simplifyForReference(value))}`, class: "dark" }, text(value));
+    return el("a", { href: `artist.html?name=${encodeURIComponent(value)}`, class: "dark" }, text(value));
   }
 
   return el("span", { class: "dark" }, text(value));
@@ -868,6 +868,9 @@ function renderRow(entity, listCtx, renderState = null) {
 
   // prefix logic
   let prefix = entity.prefix ?? null;
+  if (listCtx.projectYear && String(prefix).startsWith(`${listCtx.projectYear}-`)) {
+    prefix = String(prefix).slice(5);
+  }
   if (listCtx.tags.includes("size") && prefix == null && entity.size != null) {
     prefix = formatDistance(entity.size);
   }
@@ -1252,6 +1255,30 @@ function groupHeaderForIndex(listInfo, groupIndex) {
   }
 
   return headers[groupIndex] ?? null;
+}
+
+// Only exact past opening dates belong under year headings. Keep elapsed
+// estimates separate: a month/year passing does not establish an opening date.
+function projectYearSections(entities) {
+  const estimates = [];
+  const years = new Map();
+  for (const entity of entities) {
+    const prefix = String(entity.prefix ?? "");
+    const parsed = /^\d{4}-\d{2}-\d{2}$/.test(prefix)
+      ? new Date(`${prefix}T00:00:00Z`) : null;
+    if (!parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== prefix) {
+      estimates.push(entity);
+      continue;
+    }
+    const year = prefix.slice(0, 4);
+    if (!years.has(year)) years.set(year, []);
+    years.get(year).push(entity);
+  }
+  const sections = estimates.length ? [{ year: null, entities: estimates }] : [];
+  for (const year of [...years.keys()].sort().reverse()) {
+    sections.push({ year, entities: years.get(year) });
+  }
+  return sections;
 }
 
 // --- DOM-based admin controls and edit mode toggling ---
@@ -1803,15 +1830,23 @@ function renderPage(listInfo, entities, { pageId, isAdmin, editMode }) {
       items.append(el("div", { class: "caption" }, text(groupHeader)));
     }
 
-    let prevState = null;
-    for (const e of group) {
-      const state = buildRowRenderState(e, listCtx);
-      if (prevState && (prevState.hasCaption || state.chosenImages.length > 0)) {
-        items.append(smallSpace());
+    const sections = pageId === "projects" && listInfo.group === "date" && idx === 0
+      ? projectYearSections(group)
+      : [{ year: null, entities: group }];
+    sections.forEach((section, sectionIndex) => {
+      if (sectionIndex > 0) items.append(el("hr"));
+      if (section.year) items.append(el("div", { class: "projectYearHeader" }, text(section.year)));
+      const rowCtx = section.year ? { ...listCtx, projectYear: section.year } : listCtx;
+      let prevState = null;
+      for (const e of section.entities) {
+        const state = buildRowRenderState(e, rowCtx);
+        if (prevState && (prevState.hasCaption || state.chosenImages.length > 0)) {
+          items.append(smallSpace());
+        }
+        items.append(renderRow(e, rowCtx, state));
+        prevState = state;
       }
-      items.append(renderRow(e, listCtx, state));
-      prevState = state;
-    }
+    });
 
     renderedGroupCount += 1;
   });

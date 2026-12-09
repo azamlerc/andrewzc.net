@@ -115,3 +115,38 @@ Then check any page-specific script only if the task is tied to a custom page be
 - Many static HTML files remain only because the migration is incomplete and archival has not happened yet.
 - Work that improves shared behavior is usually higher leverage than work on a single legacy page.
 - Public documentation should avoid describing admin authentication details. It is enough to say that admin-only controls appear when authenticated.
+
+## Private timeline (implemented locally; not deployed)
+
+`timeline.html` / `timeline.js` / `timeline.css` display the Atlas hierarchy via
+admin-only API endpoints. Main home/trip/transition spans paginate by year;
+native disclosure widgets fetch their destinations and excursions on demand.
+Types, purposes, known modes and review uncertainty are separate labels. The page
+uses shared site styling and a left-aligned 📆 Timeline headline, without extra
+privacy/admin labels or explanatory page chrome.
+
+The static page contains no personal records. The API independently enforces a
+valid admin session through the existing shared authentication middleware; hiding the admin link is not the access control.
+Fetches prohibit caching, names render as text, and navigation/auth failures clear
+the private view. No timeline records enter browser storage. Cross-tab logout
+clears the view; embedded pages make no requests. Sign-in uses the existing
+`admin.html` page and the same session policy as other admin pages.
+
+```sh
+node --test tests/timeline.test.cjs tests/timeline-admin.test.cjs
+```
+
+The page always calls `https://api.andrewzc.net`, including when served locally
+over HTTP. The remote backend accepts authenticated requests from loopback
+origins on local server ports; no frontend deployment is needed for local use.
+The old synthetic preview server has been removed. Production deployment,
+CDN/private-cache checks and static response-level anti-framing headers remain
+separate deployment work. The context repository's
+`timeline/SECURITY.md` records the broader backend posture and remaining risks.
+
+Timeline Options filters only top-level Home, Trips, Business and Flights spans.
+All show by default; `?hide=business,flights` hides the named categories without
+filtering descendants. Each root has exactly one category. Business includes
+personal side visits on a primarily business trip; Flights covers standalone
+flight travel between homes. The page works with the existing remote API;
+canonical category projection is available in the next backend deployment.

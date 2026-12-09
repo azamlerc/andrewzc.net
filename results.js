@@ -1,5 +1,5 @@
 // results.js — shared rendering logic for pages that display grouped entity results.
-// Used by city.js, country.js, and the future search results page.
+// Used by search, location, and other grouped result pages.
 
 const API_BASE = (
   new URL(window.location.href).searchParams.get("api") ||
@@ -7,6 +7,7 @@ const API_BASE = (
 ).replace(/\/+$/, "");
 let adminSessionPromise = null;
 let editClickHandlerInstalled = false;
+const hiddenResultSections = new Set(["stations"]);
 
 (function ensureResultsAdminStyle() {
   if (document.getElementById("results-admin-style")) return;
@@ -245,13 +246,48 @@ async function fetchPagesAndData(dataUrl) {
   return fetchPagesAndJson(dataUrl);
 }
 
-// Group an array of entities into a Map keyed by list.
-function bucketByList(entities) {
+function detailResultIdentity(entity) {
+  if (!entity.name || !entity.link) return null;
+  let link = entity.link;
+  try { link = decodeURIComponent(link); } catch { /* Use the original link. */ }
+  return JSON.stringify([entity.name, link]);
+}
+
+// Group results by display page while retaining the source list on each entity.
+// Bingo supplies its own page-specific results and groups directly by list.
+function bucketByList(entities, pages) {
   const map = new Map();
-  for (const e of entities || []) {
-    if (!e?.list) continue;
-    if (!map.has(e.list)) map.set(e.list, []);
-    map.get(e.list).push(e);
+  const pagesByKey = new Map((pages || []).map(page => [page.key, page]));
+
+  function addHit(key, entity) {
+    if (pages && hiddenResultSections.has(key)) return;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(entity);
+  }
+
+  for (const entity of entities || []) {
+    const list = entity?.list;
+    if (!list) continue;
+    if (!pages || pagesByKey.has(list)) addHit(list, entity);
+    for (const key of Object.keys(entity.props || {})) {
+      if (pagesByKey.get(key)?.propertyOf === list) addHit(key, entity);
+    }
+  }
+
+  for (const [key, hits] of map) {
+    const parent = pagesByKey.get(key)?.propertyOf;
+    if (!parent || !hits.some(entity => entity.list === key)) continue;
+
+    // Older detail lists can still contain their own copies. Prefer a unique
+    // matching parent record and retain legacy hits with no confirmed match.
+    const parentMatches = new Map();
+    for (const entity of hits) {
+      if (entity.list !== parent) continue;
+      const identity = detailResultIdentity(entity);
+      if (identity) parentMatches.set(identity, (parentMatches.get(identity) || 0) + 1);
+    }
+    map.set(key, hits.filter(entity =>
+      entity.list !== key || parentMatches.get(detailResultIdentity(entity)) !== 1));
   }
   return map;
 }

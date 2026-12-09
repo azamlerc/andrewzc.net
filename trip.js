@@ -83,7 +83,7 @@
       captionEl.appendChild(UI.smallSpace());
     }
 
-    const byList = Results.bucketByList(entities);
+    const byList = Results.bucketByList(entities, pages);
     const any    = Results.renderSections(captionEl, pages, byList, {
       pageName: tripName,
       sort: "alphabetical",

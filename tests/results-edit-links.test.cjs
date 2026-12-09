@@ -64,3 +64,54 @@ for (const link of [undefined, null, '', 'https://example.com/place']) {
     assert.equal(entity.link, link);
   });
 }
+
+test('property sections share source entities and keep the public parent sections', () => {
+  const { context, nodes, storage } = setup();
+  const pages = [
+    { key: 'stations', name: 'Metro Stations' },
+    { key: 'curved', name: 'Curved Platforms', propertyOf: 'stations' },
+    { key: 'cross-platform', name: 'Cross-Platform', propertyOf: 'stations' },
+    { key: 'cities', name: 'Cities' },
+    { key: 'culture', name: 'Culture Capitals', propertyOf: 'cities' },
+    { key: 'countries', name: 'Countries' },
+    { key: 'eurozone', name: 'Eurozone', propertyOf: 'countries' },
+    { key: 'metros', name: 'Metros' },
+    { key: 'metro-prices', name: 'Metro Prices', propertyOf: 'metros' },
+  ];
+  const station = {
+    list: 'stations', key: 'paris-one', name: 'One', link: 'https://example.com/à',
+    props: { curved: false, 'cross-platform': null, culture: true, 'unknown-page': true },
+  };
+  const legacyDuplicate = { ...station, list: 'curved', key: 'one', link: 'https://example.com/%C3%A0' };
+  const legacyOrphan = { list: 'curved', key: 'legacy', name: 'Legacy' };
+  const unclassifiedStation = { list: 'stations', key: 'uncategorized', name: 'Uncategorized' };
+  const city = { list: 'cities', key: 'paris', props: { culture: [1989] } };
+  const country = { list: 'countries', key: 'france', props: { eurozone: true } };
+  const metro = { list: 'metros', key: 'paris', props: { 'metro-prices': { price: 2 } } };
+  const entities = [legacyDuplicate, legacyOrphan, station, unclassifiedStation, city, country, metro];
+
+  const groups = context.Results.bucketByList(entities, pages);
+  assert.deepEqual([...groups.get('curved')], [legacyOrphan, station]);
+  assert.deepEqual([...groups.get('cross-platform')], [station]);
+  for (const [parent, detail, entity] of [
+    ['cities', 'culture', city], ['countries', 'eurozone', country], ['metros', 'metro-prices', metro],
+  ]) {
+    assert.deepEqual([...groups.get(parent)], [entity]);
+    assert.deepEqual([...groups.get(detail)], [entity]);
+  }
+  assert.equal(groups.has('stations'), false);
+  assert.equal(groups.has('unknown-page'), false);
+  assert.deepEqual([...context.Results.bucketByList(entities).get('stations')], [station, unclassifiedStation]);
+
+  const caption = context.document.createElement('div');
+  context.Results.renderSections(caption, pages, groups);
+  assert.deepEqual(caption.children.filter(n => n.className === 'link').map(n => n.getAttribute('id')),
+    ['curved', 'cross-platform', 'cities', 'culture', 'countries', 'eurozone', 'metros', 'metro-prices']);
+  const stationLinks = nodes.filter(n => n.tagName === 'A' && n.dataset.entityKey === station.key);
+  assert.deepEqual(stationLinks.map(n => n.getAttribute('id')), ['curved:paris-one', 'cross-platform:paris-one']);
+  storage.set('editMode:city', '1');
+  context.applyEditModeToDom('city');
+  assert.deepEqual(stationLinks.map(n => n.getAttribute('href')), [
+    'edit.html?list=stations&key=paris-one', 'edit.html?list=stations&key=paris-one',
+  ]);
+});

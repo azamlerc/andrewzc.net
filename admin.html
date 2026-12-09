@@ -124,6 +124,7 @@
   <div id="signedIn" class="adminCard" style="display:none;">
     <div class="items large">
       <div id="signedInText" class="adminRow">Signed in.</div>
+      <div class="adminRow"><a href="timeline.html">Private timeline</a></div>
       <div class="adminRow" style="margin-top: 18px;">
         <button id="signOutBtn" class="adminBtn">Sign Out</button>
       </div>
@@ -132,6 +133,7 @@
 
   <script>
     const API_BASE = "https://api.andrewzc.net";
+    const adminChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("andrewzc-admin") : null;
 
     const elStatus = document.getElementById("status");
     const elSignedOut = document.getElementById("signedOut");
@@ -197,10 +199,12 @@
         const me = await api("/admin/me", { method: "GET" });
         if (me && me.authenticated) showSignedIn();
         else showSignedOut();
+        return !!(me && me.authenticated);
       } catch (err) {
         // If API is unreachable/misconfigured, make it obvious
         showSignedOut();
         setStatus("Couldn’t reach API (check CORS / deployment). " + err.message, "error");
+        return false;
       }
     }
 
@@ -246,6 +250,7 @@
         setStatus("Sign out issue. " + err.message, "error");
       } finally {
         elSignOutBtn.disabled = false;
+        adminChannel?.postMessage({ type: "signed-out" });
         await checkSession();
       }
     }

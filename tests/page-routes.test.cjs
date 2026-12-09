@@ -9,11 +9,12 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 function setup({ ready = true, loaded = false, failLoad = false } = {}) {
-  const requests = [], styles = [], errors = [], listeners = new Map();
+  const requests = [], styles = [], lines = [], labels = [], errors = [], listeners = new Map();
   let loads = 0;
   const context = { URL, URLSearchParams, console: { log() {}, warn() {}, error(...args) { errors.push(args); } },
     location: { href: 'https://example.test/page.html?id=any-new-page&api=https://api.example.test' },
     document: {
+      getElementById() { return null; },
       createElement() { return {}; },
       addEventListener(name, handler) { listeners.set(name, handler); },
       head: { appendChild(element) {
@@ -27,7 +28,11 @@ function setup({ ready = true, loaded = false, failLoad = false } = {}) {
     },
     L: {
       layerGroup() { return { addTo() { return this; } }; },
-      polyline(points, style) { styles.push(plain(style)); return { bindTooltip() { return this; }, addTo() { return this; } }; },
+      polyline(points, style) {
+        styles.push(plain(style));
+        lines.push(plain(points));
+        return { bindTooltip(label) { labels.push(label.textContent); return this; }, addTo() { return this; } };
+      },
     },
     async fetch(url) {
       requests.push(String(url));
@@ -45,7 +50,7 @@ function setup({ ready = true, loaded = false, failLoad = false } = {}) {
   vm.runInContext(read('map.js'), ctx);
   if (loaded) vm.runInContext(read('map-routes.js'), ctx);
   if (ready) context.__ANDREWZC_MAP_CONTEXT__ = { map: {} };
-  return { context, requests, styles, errors, loads: () => loads,
+  return { context, requests, styles, lines, labels, errors, loads: () => loads,
     mapReady() { context.__ANDREWZC_MAP_CONTEXT__ = { map: {} }; listeners.get('mapReady')({ detail: context.__ANDREWZC_MAP_CONTEXT__ }); } };
 }
 
@@ -146,7 +151,7 @@ for (const [routes, expected] of [[undefined, { trip: 'sample-trip' }], [false, 
   });
 }
 
-for (const mode of ['air', 'train', 'metro', 'bus', 'car', 'sea']) {
+for (const mode of ['air', 'train', 'metro', 'bus', 'car', 'sea', 'river']) {
   test(`${mode} routes default to solid lines`, async () => {
     const app = setup({ loaded: true });
     assert.equal(app.context.MapRoutes.style({ mode, been: true }).dashArray, null);
@@ -155,3 +160,18 @@ for (const mode of ['air', 'train', 'metro', 'bus', 'car', 'sea']) {
     assert.equal(new URL(app.requests[0]).searchParams.get('mode'), mode);
   });
 }
+
+test('river courses keep separate GeoJSON parts and use visit status colors', async () => {
+  const app = setup({ loaded: true });
+  const routes = [
+    { key: 'river-danube', name: 'Danube', mode: 'river', been: true,
+      geometry: { type: 'MultiLineString', coordinates: [[[8, 48], [9, 48]], [[10, 48], [11, 48]]] } },
+    { key: 'river-amazon', name: 'Amazon', mode: 'river', been: false,
+      geometry: { type: 'LineString', coordinates: [[-68, -3], [-67, -3]] } },
+    { key: 'invalid-river', mode: 'river', geometry: { type: 'LineString', coordinates: [[0, 0], [1, 100]] } },
+  ];
+  await app.context.MapRoutes.draw({}, { routes });
+  assert.deepEqual(app.lines, [[[[48, 8], [48, 9]], [[48, 10], [48, 11]]], [[-3, -68], [-3, -67]]]);
+  assert.deepEqual(app.styles.map(style => style.color), ['#228b22', '#dc2626']);
+  assert.deepEqual(app.labels, ['Danube · Visited', 'Amazon · Unvisited']);
+});

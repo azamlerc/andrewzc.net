@@ -5,7 +5,7 @@
   const searchButton = document.getElementById("search-button");
 
   let pages  = [];
-  let byList = null;
+  let entities = [];
   let sort   = "count";
   let query  = "";
   let tool   = "";
@@ -131,7 +131,7 @@
       const sd = await sRes.json();
 
       pages  = pd.pages || [];
-      byList = Results.bucketByList(Results.withPageIcons(sd.results || [], pages));
+      entities = Results.withPageIcons(sd.results || [], pages);
       tool   = Array.isArray(sd.tool)
         ? [...new Set(sd.tool)].map(name => {
             const count = sd.tool.filter(t => t === name).length;
@@ -160,9 +160,7 @@
       captionEl.appendChild(UI.br());
     }
 
-    const results = Array.from(byList.values()).flat();
-    const mapped = Results.withPageIcons(results, pages);
-    const mapEntities = mapped.filter(e => UI.entityLocation(e));
+    const mapEntities = entities.filter(e => UI.entityLocation(e));
     if (mapEntities.length > 0) {
       window.places = mapEntities;
       window.pageInfo = { key: "search", usePageIconsOnMap: true };
@@ -182,6 +180,7 @@
 
     captionEl.appendChild(UI.smallSpace());
 
+    const byList = Results.bucketByList(entities, pages);
     const maxItems = byList.size === 1 ? Infinity : 10;
     const any = Results.renderSections(captionEl, pages, byList, { sort, maxItems });
     if (!any) Results.renderEmpty(captionEl);

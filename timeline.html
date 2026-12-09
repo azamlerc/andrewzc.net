@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.andrewzc.net; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>📆 Timeline</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="timeline.css">
+</head>
+<body>
+  <main>
+    <header class="headlineWrap hasActions">
+      <h1 class="headline">📆 Timeline</h1>
+      <div id="timeline-controls" class="headerActions" hidden>
+        <select id="year" class="pillToggle" aria-label="Year"></select>
+        <button id="options" class="pillToggle filterToggle" type="button" aria-haspopup="dialog">Options</button>
+      </div>
+    </header>
+    <section id="signed-out" hidden>
+      <h2>Sign in</h2>
+      <a class="button" href="admin.html">Sign in</a>
+      <button id="check-again" type="button">Check again</button>
+    </section>
+    <section id="timeline-panel" hidden aria-label="Your timeline">
+      <div id="spans" aria-label="Timeline spans"></div>
+      <button id="load-more" type="button" hidden>Show earlier spans</button>
+    </section>
+    <p id="status" role="status" aria-live="polite">Checking access…</p>
+  </main>
+  <dialog id="timeline-options" class="filterPanel" aria-labelledby="options-title">
+    <div class="filterPanelHeader">
+      <h2 id="options-title">Options</h2>
+      <div class="filterActions"><button id="options-clear" type="button">Clear</button><button id="options-ok" type="button">OK</button></div>
+    </div>
+    <div class="filterCheckboxes">
+      <label><input id="show-home" type="checkbox" checked> Home</label>
+      <label><input id="show-trips" type="checkbox" checked> Trips</label>
+      <label><input id="show-business" type="checkbox" checked> Business</label>
+      <label><input id="show-flights" type="checkbox" checked> Flights</label>
+    </div>
+  </dialog>
+  <script type="module" src="timeline.js"></script>
+</body>
+</html>

@@ -68,7 +68,7 @@
     captionEl.appendChild(UI.smallSpace());
 
     // Entity sections
-    const byList = Results.bucketByList(entities);
+    const byList = Results.bucketByList(entities, pages);
     const any    = Results.renderSections(captionEl, pages, byList, {
       pageName:    cityName,
       dedupeLists: new Set(["olympics", "eurovision"]),

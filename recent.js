@@ -25,7 +25,7 @@ function setIntro(captionEl, text) {
     );
 
     const entities = Results.withPageIcons(data.results || data, pages);
-    const byList   = Results.bucketByList(entities);
+    const byList   = Results.bucketByList(entities, pages);
     const mapEntities = entities.filter(e => UI.entityLocation(e));
 
     setIntro(captionEl, introText);

@@ -9,8 +9,5 @@
       document.head.appendChild(script);
     });
   }
-  MapRoutes.showWhenReady(
-    { mode: "metro", trip: "mexico-city" },
-    { weight: 6 }
-  );
+  MapRoutes.showWhenReady({ mode: "metro", trip: "mexico-city" });
 })().catch(error => console.error("Could not initialize Mexico City routes", error));

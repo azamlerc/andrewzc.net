@@ -71,7 +71,7 @@ function queryNearbyOptions() {
 
       const pages    = pd.pages || [];
       const entities = Results.withPageIcons(ed.results || ed, pages);
-      const byList   = Results.bucketByList(entities);
+      const byList   = Results.bucketByList(entities, pages);
 
       // Expose places for map.js; default been=false so markers pass map.js filters
       window.places   = entities.map(e => ({ ...e, been: e.been ?? false }));
