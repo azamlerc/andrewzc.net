@@ -378,19 +378,49 @@ function renderSection(captionEl, page, hits, { pageName = null, maxItems = 10, 
   a.textContent = name;
   captionEl.appendChild(a);
 
-  if (rows.length > maxItems) {
-    captionEl.appendChild(document.createTextNode(` (${rows.length})`));
+  const extraRowsId = `results-more-${listKey}`;
+  const count = rows.length > maxItems ? UI.el("button", {
+    type: "button",
+    className: "resultsCountToggle",
+    "aria-expanded": "false",
+    "aria-controls": extraRowsId,
+    "aria-label": `Show all ${rows.length} ${name} results`,
+  }, `(${rows.length})`) : null;
+
+  if (count) {
+    captionEl.appendChild(document.createTextNode(" "));
+    captionEl.appendChild(count);
   }
 
   captionEl.appendChild(UI.br());
 
-  for (const ent of rows.slice(0, maxItems)) {
-    captionEl.appendChild(UI.renderEntityRow(ent, {
+  const appendRows = (container, entities) => {
+    const rowOptions = {
       ...(pageName ? { pageName } : {}),
       sectionKey: listKey,
       suppressTodoIcons,
-    }));
-  }
+    };
+    for (const entity of entities) container.appendChild(UI.renderEntityRow(entity, rowOptions));
+  };
+
+  appendRows(captionEl, rows.slice(0, maxItems));
+  if (!count) return;
+
+  const extraRows = UI.el("div", { id: extraRowsId });
+  extraRows.hidden = true;
+  captionEl.appendChild(extraRows);
+
+  count.addEventListener("click", () => {
+    const expanded = extraRows.hidden;
+    if (expanded && !extraRows.hasChildNodes()) {
+      appendRows(extraRows, rows.slice(maxItems));
+      const storageKey = window.__ANDREWZC_MAP_EDIT_CONTEXT__?.storageKey;
+      if (storageKey) applyEditModeToDom(storageKey);
+    }
+    extraRows.hidden = !expanded;
+    count.setAttribute("aria-expanded", String(expanded));
+    count.setAttribute("aria-label", expanded ? `Show fewer ${name} results` : `Show all ${rows.length} ${name} results`);
+  });
 }
 
 // Iterate pages, rendering a section for each that has hits.

@@ -36,6 +36,18 @@ a {
 	color: black;
 }
 
+.resultsCountToggle {
+	appearance: none;
+	background: none;
+	border: 0;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	padding: 0;
+	text-decoration: underline;
+	text-underline-offset: 0.12em;
+}
+
 .todo {
   opacity: 0.4;	
 }

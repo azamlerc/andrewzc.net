@@ -40,6 +40,7 @@ function hasEntityFilters() {
     u.searchParams.get("sort") ||
     u.searchParams.get("cluster") ||
     u.searchParams.get("lines") ||
+    (getDefaultMapOptionState().hasMap && parseBooleanQueryValue(u.searchParams.get("location")) === true) ||
     u.searchParams.get("images") ||
     u.searchParams.get("captions")
   );
@@ -89,6 +90,7 @@ function getEntityFilterState() {
   const defaultMap = getDefaultMapOptionState();
   const cluster = parseBooleanQueryValue(u.searchParams.get("cluster")) ?? defaultMap.cluster;
   const lines = parseBooleanQueryValue(u.searchParams.get("lines")) ?? defaultMap.lines;
+  const location = defaultMap.hasMap && parseBooleanQueryValue(u.searchParams.get("location")) === true;
   const images = parseBooleanQueryValue(u.searchParams.get("images")) ?? true;
   const captions = parseBooleanQueryValue(u.searchParams.get("captions")) ?? true;
 
@@ -99,6 +101,7 @@ function getEntityFilterState() {
     reverse: sort ? reverse : false,
     cluster,
     lines,
+    location,
     images,
     captions,
   };
@@ -1308,7 +1311,7 @@ function applyEditModeToDom(pageId, editMode) {
 
 function getBasePageUrl(pageId) {
   const url = new URL(window.location.href);
-  ["q", "country", "sort", "cluster", "lines", "images", "captions"].forEach((name) => {
+  ["q", "country", "sort", "cluster", "lines", "location", "images", "captions"].forEach((name) => {
     url.searchParams.delete(name);
   });
 
@@ -1342,6 +1345,7 @@ function buildFilteredPageUrl(pageId, filters) {
   if (sort) url.searchParams.set("sort", `${descending ? "-" : ""}${sort}`);
   if (cluster !== defaultMap.cluster) url.searchParams.set("cluster", String(cluster));
   if (lines !== defaultMap.lines) url.searchParams.set("lines", String(lines));
+  if (defaultMap.hasMap && filters?.location) url.searchParams.set("location", "true");
   if (!images) url.searchParams.set("images", "false");
   if (!captions) url.searchParams.set("captions", "false");
 
@@ -1368,6 +1372,7 @@ function describeFilterState(filters) {
   if (filters?.lines !== defaultMap.lines) {
     parts.push(filters?.lines ? "gridlines on" : "gridlines off");
   }
+  if (filters?.location) parts.push("location on");
   if (filters?.images === false) parts.push("images hidden");
   if (filters?.captions === false) parts.push("captions hidden");
   if (countries.length === 1) parts.push("1 country");
@@ -1578,11 +1583,21 @@ function openFilterOverlay(pageId) {
     linesInput,
     el("span", null, text("Lines"))
   );
+  const locationInput = el("input", {
+    type: "checkbox",
+    checked: currentFilters.location ? "checked" : null
+  });
+  const locationLabel = el(
+    "label",
+    { class: "filterCheckbox" },
+    locationInput,
+    el("span", null, text("Location"))
+  );
   const mapField = defaultMap.hasMap ? el(
     "div",
     { class: "filterField" },
     el("div", { class: "filterLabel" }, text("Map")),
-    el("div", { class: "filterSortRow" }, clusterLabel, linesLabel)
+    el("div", { class: "filterSortRow" }, clusterLabel, linesLabel, locationLabel)
   ) : null;
 
   const imagesInput = el("input", {
@@ -1644,6 +1659,7 @@ function openFilterOverlay(pageId) {
       reverse: !!(sort && reverseInput.checked),
       cluster: !!clusterInput.checked,
       lines: !!linesInput.checked,
+      location: !!locationInput.checked,
       images: !!imagesInput.checked,
       captions: !!captionsInput.checked,
     };
@@ -1673,6 +1689,7 @@ function openFilterOverlay(pageId) {
   reverseInput.addEventListener("change", updateSummary);
   clusterInput.addEventListener("change", updateSummary);
   linesInput.addEventListener("change", updateSummary);
+  locationInput.addEventListener("change", updateSummary);
   imagesInput.addEventListener("change", updateSummary);
   captionsInput.addEventListener("change", updateSummary);
 
@@ -1920,6 +1937,7 @@ async function isAdminSession() {
 
     if (sortSpecIncludes(effectiveSort, "distance", info.tags)) {
       const origin = await getCurrentPosition();
+      if (getEntityFilterState().location) renderInfo.mapOrigin = [origin.lat, origin.lon];
       entities = entities.map(e => {
         const point = entityCoords(e);
         return {

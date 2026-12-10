@@ -49,7 +49,7 @@ function queryNearbyOptions() {
   document.title         = "📍 Nearby";
   headlineEl.textContent = "📍 Nearby";
 
-  async function renderNearbyFrom(lat, lon) {
+  async function renderNearbyFrom(lat, lon, trackMapLocation = false) {
     captionEl.textContent  = "";
 
     try {
@@ -75,18 +75,20 @@ function queryNearbyOptions() {
 
       // Expose places for map.js; default been=false so markers pass map.js filters
       window.places   = entities.map(e => ({ ...e, been: e.been ?? false }));
-      window.pageInfo = { key: "nearby", usePageIconsOnMap: true };
+      window.pageInfo = { key: "nearby", usePageIconsOnMap: true, mapOrigin: [lat, lon], trackMapLocation };
 
-      // Derive map center + zoom from the bounding box of result coordinates
+      // Include the search origin in the map bounds.
       const pts = entities.map(entityCoords).filter(Boolean);
       let mapLat = lat, mapLon = lon, mapZoom = 12;
       if (pts.length > 0) {
+        const maxZoom = pts.length === 1 ? 14 : 16;
+        pts.push({ lat, lon });
         const lats = pts.map(p => p.lat), lons = pts.map(p => p.lon);
         const minLat = Math.min(...lats), maxLat = Math.max(...lats);
         const minLon = Math.min(...lons), maxLon = Math.max(...lons);
         mapLat  = (minLat + maxLat) / 2;
         mapLon  = (minLon + maxLon) / 2;
-        mapZoom = pts.length > 1 ? fitZoom(minLat, maxLat, minLon, maxLon) : 14;
+        mapZoom = Math.min(maxZoom, fitZoom(minLat, maxLat, minLon, maxLon));
       }
 
       const mapDiv = UI.el("div", { id: "map" });
@@ -127,7 +129,7 @@ function queryNearbyOptions() {
 
   navigator.geolocation.getCurrentPosition(
     async ({ coords }) => {
-      await renderNearbyFrom(coords.latitude, coords.longitude);
+      await renderNearbyFrom(coords.latitude, coords.longitude, true);
     },
     err => {
       const msg = err.code === err.PERMISSION_DENIED

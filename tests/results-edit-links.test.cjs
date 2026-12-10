@@ -7,11 +7,14 @@ function setup() {
   const nodes = [];
   function node(tag) {
     const attrs = {};
+    const listeners = new Map();
     const result = {
       tagName: tag.toUpperCase(), dataset: {}, style: {}, children: [],
       classList: { toggle() {}, contains() { return false; } },
       appendChild(child) { this.children.push(child); return child; },
-      addEventListener() {},
+      hasChildNodes() { return this.children.length > 0; },
+      addEventListener(type, handler) { listeners.set(type, handler); },
+      click() { listeners.get('click')?.(); },
       setAttribute(key, value) {
         attrs[key] = value;
         if (key.startsWith('data-')) {
@@ -114,4 +117,45 @@ test('property sections share source entities and keep the public parent section
   assert.deepEqual(stationLinks.map(n => n.getAttribute('href')), [
     'edit.html?list=stations&key=paris-one', 'edit.html?list=stations&key=paris-one',
   ]);
+});
+
+test('a truncated section expands its remaining rows in place and can collapse again', () => {
+  const { context, nodes, storage } = setup();
+  const caption = context.document.createElement('div');
+  const page = { key: 'grand-unions', name: 'Grand Unions' };
+  const hits = Array.from({ length: 20 }, (_, i) => ({
+    list: page.key, key: `union-${i + 1}`, been: i !== 0,
+  }));
+  context.Results.renderSection(caption, page, hits);
+  context.Results.renderSection(caption, { key: 'loops' }, [{ list: 'loops', key: 'loop' }]);
+
+  const toggles = nodes.filter(n => n.className === 'resultsCountToggle');
+  assert.equal(toggles.length, 1);
+  const [toggle] = toggles;
+  const extraRows = caption.children.find(n => n.getAttribute?.('id') === toggle.getAttribute('aria-controls'));
+  const sectionLink = caption.children.find(n => n.getAttribute?.('id') === page.key);
+  const loopLink = caption.children.find(n => n.getAttribute?.('id') === 'loops');
+  const labels = () => nodes.filter(n => n.className === 'resultsEntityLabel' && n.dataset.entityList === page.key);
+
+  assert.equal(sectionLink.getAttribute('href'), '/grand-unions');
+  assert.equal(toggle.children[0].textContent, '(20)');
+  assert.equal(extraRows.hidden, true);
+  assert.ok(caption.children.indexOf(extraRows) < caption.children.indexOf(loopLink));
+  assert.equal(labels().length, 10);
+  assert.equal(labels()[0].dataset.entityKey, 'union-2');
+
+  context.__ANDREWZC_MAP_EDIT_CONTEXT__ = { storageKey: 'city' };
+  storage.set('editMode:city', '1');
+  toggle.click();
+  assert.equal(extraRows.hidden, false);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(labels().length, 20);
+  assert.equal(labels().at(-1).getAttribute('href'), 'edit.html?list=grand-unions&key=union-1');
+
+  toggle.click();
+  assert.equal(extraRows.hidden, true);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  toggle.click();
+  assert.equal(extraRows.hidden, false);
+  assert.equal(labels().length, 20);
 });

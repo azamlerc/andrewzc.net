@@ -111,7 +111,7 @@ test('new entities store pasted coordinates as GeoJSON', async () => {
 });
 
 test('map ignores legacy-only records and uses canonical geometry when values conflict', () => {
-  const context = vm.createContext({ window: {}, document: { createElement: () => ({}), head: { appendChild() {} }, addEventListener() {} } });
+  const context = vm.createContext({ window: {}, document: { createElement: () => ({}), getElementById: () => null, head: { appendChild() {} }, addEventListener() {} } });
   vm.runInContext(fs.readFileSync(require.resolve('../map.js'), 'utf8'), context);
   assert.equal(context.getLatLong({ coords: '1, 2' }), null);
   assert.deepEqual(plain(context.getLatLong({ coords: '80, 90', location: point(2, 1) })), [1, 2]);
@@ -122,7 +122,7 @@ test('map ignores legacy-only records and uses canonical geometry when values co
 
 test('standalone maps load GeoJSON entities from the API', async () => {
   let requested;
-  const context = vm.createContext({ window: {}, document: { createElement: () => ({}), head: { appendChild() {} }, addEventListener() {} },
+  const context = vm.createContext({ window: {}, document: { createElement: () => ({}), getElementById: () => null, head: { appendChild() {} }, addEventListener() {} },
     fetch: async url => { requested = url; return { ok: true, json: async () => ({ entities: [{ list: 'bridges', key: 'a', location: point(2, 1) }] }) }; },
   });
   vm.runInContext(fs.readFileSync(require.resolve('../map.js'), 'utf8'), context);

@@ -9,6 +9,7 @@ function setup() {
     window: {},
     document: {
       createElement: () => ({}),
+      getElementById: () => null,
       head: { appendChild() {} },
       addEventListener() {},
     },

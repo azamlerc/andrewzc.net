@@ -173,6 +173,7 @@ function mapViewStorageKey(url = new URL(window.location.href)) {
   // Include query parameters: results pages share a pathname but show different
   // trips, cities, countries, searches, date ranges, or nearby coordinates.
   const params = new URLSearchParams(url.search);
+  params.delete("location");
   params.sort();
   const query = params.toString();
   return `mapView:v1:${url.pathname}${query ? `?${query}` : ""}`;
@@ -278,6 +279,13 @@ function showPlaces(places, filename) {
   markerLayers.forEach(layer => {
         addMarkers(map, layer.group, places, layer.filter, layer.tag, filename);
     });
+  const origin = window.pageInfo?.mapOrigin;
+  const trackLocation = window.pageInfo?.trackMapLocation ??
+    (parseBooleanQueryValue(url.searchParams.get("location")) === true);
+  const marker = origin
+    ? addLocationMarker(map, origin, trackLocation ? "Current location" : "Nearby search location")
+    : null;
+  if (trackLocation) trackLocationMarker(map, marker);
   window.__ANDREWZC_MAP_MARKER_LAYERS__ = markerLayers;
 
   if (!savedView && (fitMode === "results" || fitMode === "auto")) {
@@ -334,6 +342,68 @@ function showPlaces(places, filename) {
   document.dispatchEvent(event);
   void showPageRoutes();
   console.log('Map ready');
+}
+
+function addLocationMarker(currentMap, point, label = 'Current location') {
+  return L.marker(point, {
+    icon: L.icon({
+      iconUrl: 'images/pins/marker-icon-blue.png',
+      iconRetinaUrl: 'images/pins/marker-icon-2x-blue.png',
+      iconSize: [25, 41],
+      iconAnchor: [12, 41],
+    }),
+    title: label,
+    alt: label,
+    zIndexOffset: 1000,
+  }).addTo(currentMap);
+}
+
+function trackLocationMarker(currentMap, marker) {
+  const geolocation = navigator.geolocation;
+  if (!geolocation) return;
+
+  let timer;
+  let requestPending = false;
+
+  function refreshLocation() {
+    if (document.hidden || requestPending) return;
+    requestPending = true;
+    geolocation.getCurrentPosition(({ coords }) => {
+      requestPending = false;
+      if (document.hidden || timer === undefined) return;
+      const point = [coords.latitude, coords.longitude];
+      if (marker) marker.setLatLng(point);
+      else marker = addLocationMarker(currentMap, point);
+    }, error => {
+      requestPending = false;
+      if (error.code === error.PERMISSION_DENIED) stopTracking();
+    }, { timeout: 10000 });
+  }
+
+  function startPolling(refreshNow) {
+    if (document.hidden) return;
+    timer = setInterval(refreshLocation, 15000);
+    if (refreshNow) refreshLocation();
+  }
+
+  function stopPolling() {
+    clearInterval(timer);
+    timer = undefined;
+  }
+
+  function onVisibilityChange() {
+    stopPolling();
+    startPolling(true);
+  }
+
+  function stopTracking() {
+    stopPolling();
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  }
+
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  currentMap.once('unload', stopTracking);
+  startPolling(!marker);
 }
 
 function createClusterIcon(cluster, type) {
