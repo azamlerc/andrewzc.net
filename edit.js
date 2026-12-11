@@ -11,6 +11,7 @@ import {
   getPagesByDataset,
 } from "./api.js";
 import {
+  readPhotoLocation,
   renderImages,
   clearPendingThumbUrls,
   uploadImagesFlow,
@@ -530,6 +531,7 @@ async function uploadImages(files) {
 
   try {
     elUploadImagesBtn.disabled = true;
+    const photoLocation = elLocation.value.trim() ? "" : await readPhotoLocation(picked[0]);
     await uploadImagesFlow({
       list: LIST,
       key: KEY,
@@ -546,6 +548,10 @@ async function uploadImages(files) {
         updateImageSection(original);
       }
     });
+    if (photoLocation && !elLocation.value.trim()) {
+      elLocation.value = photoLocation;
+      setStatus("Images uploaded. Location from photo. Save to keep it.", "ok");
+    }
   } catch (err) {
     updateImageSection(original);
     if (err.status === 401) {

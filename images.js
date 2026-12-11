@@ -17,6 +17,24 @@ export function clearPendingThumbUrls() {
   pendingThumbUrls = [];
 }
 
+export async function readPhotoLocation(file) {
+  try {
+    const { gps } = await import("./vendor/exifr/lite-7.1.3.esm.js");
+    const coordinates = await gps(file);
+    if (!coordinates) return "";
+
+    const { latitude, longitude } = coordinates;
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+        || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return "";
+
+    const format = value => Number(value.toFixed(6));
+    return `${format(latitude)}, ${format(longitude)}`;
+  } catch {
+    // Missing or unreadable metadata should never prevent an image upload.
+    return "";
+  }
+}
+
 export function renderImages({ list, entity, pendingFiles = [], imageGrid, uploadButton, imagesHelp, canUpload, onRemoveImage = null }) {
   imageGrid.innerHTML = "";
 
