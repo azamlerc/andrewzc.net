@@ -616,6 +616,62 @@ function countryCodeFromFlagEmoji(icon) {
   return code === "IC" ? "ES-CN" : code;
 }
 
+function metroDetailEntity(entity) {
+  const icons = (Array.isArray(entity.icons) ? entity.icons : [])
+    .filter(icon => countryCodeFromFlagEmoji(icon));
+  if (!icons.length && /^[A-Z]{2}$/.test(entity.country || "")) {
+    icons.push(String.fromCodePoint(...Array.from(entity.country, c => c.charCodeAt(0) + 0x1F1A5)));
+  }
+  return { ...entity, icons, flags: [] };
+}
+
+function transitProgressEntity(entity) {
+  const percent = entity.props?.percentDone;
+  if (!Number.isFinite(percent) || percent < 0 || percent > 100) return entity;
+  const progress = `(${percent}%)`;
+  return { ...entity, info: [entity.info, progress].filter(Boolean).join(" ") };
+}
+
+function metroWidthRows(entities) {
+  const rows = [];
+  const places = [];
+
+  for (const entity of entities) {
+    const multiple = Array.isArray(entity.prefix);
+    const widths = multiple ? entity.prefix : [{ value: entity.prefix }];
+    const measurements = widths.flatMap(width => {
+      const value = width?.value;
+      const number = typeof value === "number" || (typeof value === "string" && value.trim())
+        ? Number(value) : NaN;
+      if (!Number.isFinite(number) || number <= 0) return [];
+      return [{ prefix: number.toFixed(2), division: typeof width.name === "string" ? width.name : "" }];
+    });
+
+    if (!measurements.length) {
+      const row = { ...entity, prefix: null };
+      rows.push(row);
+      places.push(row);
+      continue;
+    }
+
+    measurements.forEach(({ prefix, division }, index) => {
+      rows.push({
+        ...entity,
+        prefix,
+        info: division ? escapeHtml(division) : entity.info,
+        rowId: index === 0 ? entity.key : `${entity.key}-width-${index + 1}`,
+      });
+    });
+
+    places.push({
+      ...entity,
+      prefix: measurements.map(({ prefix, division }) => division ? `${prefix} (${escapeHtml(division)})` : prefix).join(", "),
+    });
+  }
+
+  return { rows, places };
+}
+
 function entityCoords(entity) {
   const location = entity?.location;
   if (location?.type !== "Point" || !Array.isArray(location.coordinates)
@@ -917,7 +973,8 @@ function renderRow(entity, listCtx, renderState = null) {
       "a",
       {
         href: entityHref,
-        id: entity.key || null,
+        id: entity.rowId || entity.key || null,
+        dataset: entity.rowId ? { entityKey: entity.key } : null,
         class: [entity.strike ? "strike" : null, chosenImages.length ? "withImages" : null].filter(Boolean).join(" ") || null
       },
       text(entity.name || "untitled")
@@ -1293,7 +1350,7 @@ function applyEditModeToDom(pageId, editMode) {
   links.forEach(a => {
     if (!a.dataset.viewHref) a.dataset.viewHref = a.getAttribute("href") || "#";
     if (editMode) {
-      const key = a.getAttribute("id") || "";
+      const key = a.dataset.entityKey || a.getAttribute("id") || "";
       const editList = window.pageInfo?.propertyOf || pageId;
       a.setAttribute("href", `edit.html?list=${encodeURIComponent(editList)}&key=${encodeURIComponent(key)}`);
     } else {
@@ -1947,7 +2004,19 @@ async function isAdminSession() {
       });
     }
 
-    window.places = entities;
+    if (info.propertyOf === "metros") {
+      entities = entities.map(metroDetailEntity);
+    } else if (!info.propertyOf && ["metros", "trams", "light-rail"].includes(pageId)) {
+      entities = entities.map(transitProgressEntity);
+    }
+
+    if (pageId === "metro-widths") {
+      const widths = metroWidthRows(entities);
+      entities = widths.rows;
+      window.places = widths.places;
+    } else {
+      window.places = entities;
+    }
 
     window.pageInfo = renderInfo;
     renderPage(renderInfo, entities, { pageId, isAdmin: false, editMode: false });
