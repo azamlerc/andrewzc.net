@@ -101,16 +101,21 @@ test('URL enrichment displays GeoJSON and still populates the nearest city', asy
   assert.equal(app.node('city').value, 'City');
 });
 
-test('upload takes GPS from the first photo and saves it through the location field', async () => {
+test('upload takes GPS and capture date from the first photo and looks up its city', async () => {
   const app = await editor();
   const entity = { name: 'Bridge' };
   app.setOriginal(entity);
   const first = { name: 'first.heic', type: 'image/heic' };
   const second = { name: 'second.jpg', type: 'image/jpeg' };
   const inspected = [];
-  app.context.readPhotoLocation = async (file) => {
+  app.context.readPhotoMetadata = async (file, options) => {
     inspected.push(file);
-    return '40.5, -73.5';
+    assert.deepEqual(plain(options), { includeLocation: true, includeDate: true });
+    return { location: '40.5, -73.5', dateVisited: '2024-06-05' };
+  };
+  app.context.lookupNearestCity = async (lat, lon) => {
+    assert.deepEqual([lat, lon], [40.5, -73.5]);
+    return { results: [{ name: 'City' }] };
   };
   app.context.uploadImagesFlow = async ({ files, onComplete }) => {
     assert.deepEqual(Array.from(files), [first, second]);
@@ -119,35 +124,61 @@ test('upload takes GPS from the first photo and saves it through the location fi
   await app.context.uploadImages([first, second]);
   assert.deepEqual(inspected, [first]);
   assert.equal(app.node('location').value, '40.5, -73.5');
-  assert.match(app.node('status').textContent, /Location from photo/);
+  assert.equal(app.node('city').value, 'City');
+  assert.equal(app.node('dateVisited').value, '2024-06-05');
+  assert.match(app.node('status').textContent, /Save to keep/);
   assert.equal(app.writes.length, 0);
   await app.context.save();
-  assert.deepEqual(plain(app.writes[0].payload), { location: point(-73.5, 40.5) });
+  assert.deepEqual(plain(app.writes[0].payload), {
+    location: point(-73.5, 40.5), city: 'City', dateVisited: '2024-06-05',
+  });
 });
 
-test('upload preserves an existing location or one entered during upload', async () => {
+test('upload preserves existing fields and fields entered during upload', async () => {
   const app = await editor();
   const entity = { name: 'Bridge' };
   const file = { type: 'image/jpeg' };
-  let reads = 0;
-  app.context.readPhotoLocation = async () => {
-    reads++;
-    return '40.5, -73.5';
+  const reads = [];
+  app.context.readPhotoMetadata = async (file, options) => {
+    reads.push(plain(options));
+    return { location: '40.5, -73.5', dateVisited: '2024-06-05' };
   };
+  app.context.lookupNearestCity = async () => assert.fail('Unexpected city lookup');
   app.context.uploadImagesFlow = async ({ onComplete }) => onComplete(entity);
-  app.setOriginal({ ...entity, location: point(2, 1) });
+  app.setOriginal({ ...entity, location: point(2, 1), city: 'Existing city', dateVisited: '2020-01-02' });
   await app.context.uploadImages([file]);
-  assert.equal(reads, 0);
+  assert.deepEqual(reads, [{ includeLocation: false, includeDate: false }]);
   assert.equal(app.node('location').value, '1, 2');
+  assert.equal(app.node('city').value, 'Existing city');
+  assert.equal(app.node('dateVisited').value, '2020-01-02');
 
   app.setOriginal(entity);
   app.context.uploadImagesFlow = async ({ onComplete }) => {
     app.node('location').value = '3, 4';
+    app.node('dateVisited').value = '2021-01-02';
     onComplete(entity);
   };
   await app.context.uploadImages([file]);
-  assert.equal(reads, 1);
+  assert.deepEqual(reads[1], { includeLocation: true, includeDate: true });
   assert.equal(app.node('location').value, '3, 4');
+  assert.equal(app.node('dateVisited').value, '2021-01-02');
+});
+
+test('upload can fill the visit date without changing a location or looking up its city', async () => {
+  const app = await editor();
+  const entity = { name: 'Bridge', location: point(2, 1) };
+  app.setOriginal(entity);
+  app.context.readPhotoMetadata = async (file, options) => {
+    assert.deepEqual(plain(options), { includeLocation: false, includeDate: true });
+    return { dateVisited: '2024-06-05' };
+  };
+  app.context.uploadImagesFlow = async ({ onComplete }) => onComplete(entity);
+  app.context.lookupNearestCity = async () => assert.fail('Unexpected city lookup');
+
+  await app.context.uploadImages([{ type: 'image/jpeg' }]);
+  assert.equal(app.node('location').value, '1, 2');
+  assert.equal(app.node('dateVisited').value, '2024-06-05');
+  assert.equal(app.node('city').value, '');
 });
 
 test('new entities store pasted coordinates as GeoJSON', async () => {

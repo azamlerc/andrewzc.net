@@ -17,21 +17,44 @@ export function clearPendingThumbUrls() {
   pendingThumbUrls = [];
 }
 
-export async function readPhotoLocation(file) {
+function formatPhotoLocation({ latitude, longitude }) {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+      || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return "";
+
+  const format = value => Number(value.toFixed(6));
+  return `${format(latitude)}, ${format(longitude)}`;
+}
+
+function formatPhotoDate(timestamp) {
+  const match = /^(\d{4}):(\d{2}):(\d{2}) /.exec(timestamp);
+  if (!match) return "";
+
+  // Use the calendar date recorded by the camera, regardless of editor time zone.
+  const date = match.slice(1).join("-");
+  const parsed = new Date(date);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(date) ? date : "";
+}
+
+export async function readPhotoMetadata(file, { includeLocation, includeDate }) {
+  if (!includeLocation && !includeDate) return {};
+
   try {
-    const { gps } = await import("./vendor/exifr/lite-7.1.3.esm.js");
-    const coordinates = await gps(file);
-    if (!coordinates) return "";
+    const { parse } = await import("./vendor/exifr/lite-7.1.3.esm.js");
+    const metadata = await parse(file, {
+      ifd0: false,
+      exif: includeDate ? ["DateTimeOriginal"] : false,
+      gps: includeLocation ? ["GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef"] : false,
+      reviveValues: false,
+    });
+    if (!metadata) return {};
 
-    const { latitude, longitude } = coordinates;
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
-        || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return "";
-
-    const format = value => Number(value.toFixed(6));
-    return `${format(latitude)}, ${format(longitude)}`;
+    return {
+      location: formatPhotoLocation(metadata),
+      dateVisited: formatPhotoDate(metadata.DateTimeOriginal),
+    };
   } catch {
     // Missing or unreadable metadata should never prevent an image upload.
-    return "";
+    return {};
   }
 }
 

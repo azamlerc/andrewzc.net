@@ -11,7 +11,7 @@ import {
   getPagesByDataset,
 } from "./api.js";
 import {
-  readPhotoLocation,
+  readPhotoMetadata,
   renderImages,
   clearPendingThumbUrls,
   uploadImagesFlow,
@@ -239,12 +239,13 @@ function maybePopulateNameFromLink() {
 async function populateCityFromLocation() {
   if (elCity.value.trim()) return false;
 
-  const point = parseLocationInput(elLocation.value);
+  const locationInput = elLocation.value;
+  const point = parseLocationInput(locationInput);
   if (!point) return false;
 
   const result = await lookupNearestCity(point.lat, point.lon);
   const city = result?.results?.[0];
-  if (!city?.name) return false;
+  if (!city?.name || elCity.value.trim() || elLocation.value !== locationInput) return false;
 
   elCity.value = city.name;
   return true;
@@ -531,7 +532,10 @@ async function uploadImages(files) {
 
   try {
     elUploadImagesBtn.disabled = true;
-    const photoLocation = elLocation.value.trim() ? "" : await readPhotoLocation(picked[0]);
+    const photo = await readPhotoMetadata(picked[0], {
+      includeLocation: !elLocation.value.trim(),
+      includeDate: !elDateVisited.value.trim(),
+    });
     await uploadImagesFlow({
       list: LIST,
       key: KEY,
@@ -548,10 +552,7 @@ async function uploadImages(files) {
         updateImageSection(original);
       }
     });
-    if (photoLocation && !elLocation.value.trim()) {
-      elLocation.value = photoLocation;
-      setStatus("Images uploaded. Location from photo. Save to keep it.", "ok");
-    }
+    await applyPhotoMetadata(photo);
   } catch (err) {
     updateImageSection(original);
     if (err.status === 401) {
@@ -562,6 +563,31 @@ async function uploadImages(files) {
   } finally {
     elUploadImagesBtn.disabled = false;
     elImageInput.value = "";
+  }
+}
+
+async function applyPhotoMetadata({ location, dateVisited }) {
+  const added = [];
+  const locationAdded = location && !elLocation.value.trim();
+  if (locationAdded) {
+    elLocation.value = location;
+    added.push("location");
+  }
+  if (dateVisited && !elDateVisited.value.trim()) {
+    elDateVisited.value = dateVisited;
+    added.push("date visited");
+  }
+  if (locationAdded && !elCity.value.trim()) {
+    setStatus("Looking up nearest city…");
+    try {
+      if (await populateCityFromLocation()) added.push("city");
+    } catch (err) {
+      setStatus(`Images uploaded. City lookup failed. ${err.message} Save to keep the photo details.`, "error");
+      return;
+    }
+  }
+  if (added.length) {
+    setStatus(`Images uploaded. From photo: ${added.join(", ")}. Save to keep these details.`, "ok");
   }
 }
 
