@@ -46,6 +46,17 @@ test('timeline renders names as text, uses private fetch options and does not em
   for(const call of f.calls){assert.equal(call.options.cache,'no-store');assert.equal(call.options.credentials,'include');assert.equal(call.options.referrerPolicy,'no-referrer');}
   assert.equal(f.ids['timeline-panel'].hidden,false);
 });
+test('only linked timeline entries render an encoded trip page link',async()=>{
+  const f=await fixture();
+  const span={key:'trip:linked',name:'Mid Atlantic',kind:'trip',firstLocalDate:'2022-12-21',lastLocalDate:'2022-12-30'};
+  assert.equal(f.context.renderSpan(span).querySelector('a'),null);
+
+  const linked=f.context.renderSpan({...span,tripPageKey:'america-2022&other=value',childCount:2});
+  const link=linked.querySelector('a');
+  assert.equal(link.href,'trip.html?id=america-2022%26other%3Dvalue');
+  assert.equal(link.textContent,'Open trip page');
+  assert.equal(link.attributes['aria-label'],'Open trip page for Mid Atlantic');
+});
 test('authorization failure clears all previously rendered private spans',async()=>{
   const f=await fixture();f.expire();await assert.rejects(f.context.request('/timeline'),/sign-in/);
   assert.equal(f.ids.spans.children.length,0);assert.equal(f.ids['timeline-panel'].hidden,true);assert.equal(f.ids['signed-out'].hidden,false);

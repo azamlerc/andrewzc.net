@@ -131,16 +131,19 @@ test('standalone maps retain the page context returned with entities', async () 
 for (const [routes, expected] of [[undefined, { trip: 'sample-trip' }], [false, false], [{ mode: 'car', trip: 'other' }, { mode: 'car', trip: 'other' }]]) {
   test(`trip renderer supplies route context (${JSON.stringify(routes)})`, async () => {
     let sawMap = false;
+    const dateLabels = [];
     const element = () => ({ textContent: '', setAttribute() {}, appendChild(child) {
+      if (child.className === 'tripDates') dateLabels.push(child.textContent);
       if (child.src === 'map.js') {
         sawMap = true;
         assert.deepEqual(plain(context.pageInfo.routes), expected);
       }
     } });
     const page = { key: 'sample-trip', name: 'Sample', map: { lat: 1, lon: 2, zoom: 3 }, ...(routes !== undefined ? { routes } : {}) };
+    if (routes === undefined) Object.assign(page, { startDate: '2022-12-21', endDate: '2022-12-30' });
     const context = { URLSearchParams, location: { search: '?id=sample-trip' }, console,
       document: { getElementById: element, createElement: element, createTextNode: element },
-      UI: { titleCase: value => value, el: element, smallSpace: element },
+      UI: { titleCase: value => value, el: (tag, attrs, textContent) => Object.assign(element(), attrs, { textContent }), smallSpace: element },
       Results: { API_BASE: 'test', async fetchPagesAndData() { return { pages: [], data: { page, entities: [] } }; },
         withPageIcons: entities => entities, bucketByList() { return {}; }, renderSections() { return true; },
         async enableAdminControls() {}, renderError(h, c, error) { throw error; } },
@@ -148,6 +151,10 @@ for (const [routes, expected] of [[undefined, { trip: 'sample-trip' }], [false, 
     context.window = context;
     await vm.runInNewContext(read('trip.js'), context);
     assert.equal(sawMap, true);
+    const expectedDates = new Intl.DateTimeFormat(undefined, {
+      day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+    }).formatRange(new Date('2022-12-21'), new Date('2022-12-30'));
+    assert.deepEqual(dateLabels, routes === undefined ? [expectedDates] : []);
   });
 }
 

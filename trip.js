@@ -3,6 +3,10 @@
   const style = document.createElement("style");
   style.id = "trip-header-style";
   style.textContent = `
+    .tripDates {
+      margin: 0 0 14px;
+    }
+
     .tripHeader {
       margin: 6px 0 14px;
       line-height: 1.1;
@@ -18,6 +22,25 @@
   `;
   document.head.appendChild(style);
 })();
+
+function tripDateLabel(page) {
+  function parseDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const date = new Date(`${value}T00:00:00Z`);
+    return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value ? date : null;
+  }
+
+  const start = parseDate(page?.startDate);
+  const end = parseDate(page?.endDate);
+  if ((!start && !end) || (start && end && start > end)) return "";
+
+  const format = new Intl.DateTimeFormat(undefined, {
+    day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+  });
+  if (!start) return `Ends ${format.format(end)}`;
+  if (!end) return `Starts ${format.format(start)}`;
+  return format.formatRange(start, end);
+}
 
 (async function main() {
   const params   = new URLSearchParams(location.search);
@@ -49,6 +72,9 @@
 
     document.title         = `${tripIcon ? `${tripIcon} ` : ""}${tripName}`;
     headlineEl.textContent = document.title;
+
+    const dates = tripDateLabel(page);
+    if (dates) captionEl.appendChild(UI.el("p", { className: "tripDates" }, dates));
 
     // Expose for map.js
     window.places   = entities;

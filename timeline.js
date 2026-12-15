@@ -286,6 +286,12 @@ function renderSpan(span, rowTags = tags(span)) {
   const main = el('div','span-main'); const title = el('div','name',spanTitle(span)); main.appendChild(title);
   const labels = el('div','tags'); for (const [text,style] of rowTags) labels.appendChild(el('span',`tag ${style}`,text));
   main.appendChild(labels);
+  if (span.tripPageKey) {
+    const link = el('a','trip-page-link','Open trip page');
+    link.href = `trip.html?id=${encodeURIComponent(span.tripPageKey)}`;
+    link.setAttribute('aria-label',`Open trip page for ${plainName(span)}`);
+    main.appendChild(link);
+  }
   summary.append(main,el('span','date',dateLabel(span)),spanMenu(span,details,title)); details.appendChild(summary);
   if (!span.childCount) {
     details.classList.add('leaf');

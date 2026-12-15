@@ -29,6 +29,7 @@ details[open] > summary .arrow::before { content:'▾'; }
 .tags:empty { display:none; }
 .tag { white-space:nowrap; color:var(--muted); font-size:14px; padding:2px 7px; border-radius:4px; background:color-mix(in srgb,var(--line) 45%,transparent); }
 .tag.business { color:var(--trip); }
+.trip-page-link { color:var(--ink); font-size:14px; white-space:nowrap; }
 .children { margin:0 18px 16px 43px; padding-left:15px; border-left:1px solid var(--line); }
 .children > .span { border:0; border-radius:0; margin:0; background:transparent; }
 .children > .span + .span { border-top:1px solid var(--line); }
