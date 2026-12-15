@@ -10,26 +10,31 @@ const controls = document.getElementById('timeline-controls');
 const signedOut = document.getElementById('signed-out');
 const status = document.getElementById('status');
 const list = document.getElementById('spans');
+const overview = document.getElementById('year-overview');
 const year = document.getElementById('year');
+const previousYear = document.getElementById('previous-year');
+const nextYear = document.getElementById('next-year');
 const more = document.getElementById('load-more');
 let nextCursor = null, version = 0, controller = new AbortController();
-const CATEGORIES = {home:'Home',trips:'Trips',business:'Business',flights:'Flights'};
+const CATEGORIES = {home:'Home',trips:'Trips',work:'Work'};
 let topRows = [], hiddenCategories = readHidden(location.search || '');
 const optionsButton = document.getElementById('options');
 const optionsDialog = document.getElementById('timeline-options');
 function readHidden(search) {
-  return new Set((new URLSearchParams(search).get('hide') || '').split(',').filter(key=>Object.hasOwn(CATEGORIES,key)));
+  return new Set((new URLSearchParams(search).get('hide') || '').split(',').map(key=>key==='business'?'work':key).filter(key=>Object.hasOwn(CATEGORIES,key)));
 }
 function categoryOf(span) {
+  if(span.category==='business')return 'work';
   if (Object.hasOwn(CATEGORIES,span.category)) return span.category;
   // Compatible with the existing remote API until category is projected there.
   if (span.activity === 'home' || (!span.activity && span.kind === 'stay')) return 'home';
-  if ((span.kind === 'transit' || span.activity === 'travel') && span.modes?.some(mode=>['flight','plane','air'].includes(mode))) return 'flights';
-  return ['business','mixed'].includes(span.purpose) ? 'business' : 'trips';
+  return ['work','business','mixed'].includes(span.purpose) ? 'work' : 'trips';
 }
 function renderTopSpans() {
   closeMenu(); list.replaceChildren();
-  renderSpans(list,topRows.filter(span=>!hiddenCategories.has(categoryOf(span))));
+  const visible=topRows.filter(span=>!hiddenCategories.has(categoryOf(span)));
+  renderSpans(list,visible);
+  renderYearOverview(visible);
   optionsButton.classList.toggle('active',hiddenCategories.size>0);
   optionsButton.setAttribute('aria-label',hiddenCategories.size ? 'Options, filters active' : 'Options');
   status.textContent=topRows.length ? `${list.children.length} main spans shown${hiddenCategories.size ? ` of ${topRows.length}` : ''}.` : 'No observations in this period.';
@@ -60,7 +65,7 @@ if (adminChannel) adminChannel.onmessage = event => { if (event.data?.type === '
 function clearPrivateView() {
   version++; controller.abort(); controller = new AbortController();
   topRows=[]; optionsDialog.close(); closeMenu();
-  list.replaceChildren(); panel.hidden = true; controls.hidden = true; more.hidden = true; nextCursor = null;
+  list.replaceChildren(); overview.replaceChildren();overview.hidden=true; panel.hidden = true; controls.hidden = true; more.hidden = true; nextCursor = null;
 }
 function showSignedOut() {
   clearPrivateView(); signedOut.hidden = false; status.textContent = '';
@@ -87,7 +92,8 @@ function dateLabel(span) {
   // Show the year only when it differs from the year being viewed.
   const format = value => new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',...(value.slice(0,4)===year.value?{}:{year:'numeric'}),timeZone:'UTC'}).format(new Date(`${value}T12:00:00Z`));
   const a = span.firstLocalDate || span.observedFirst?.slice(0,10), b = span.lastLocalDate || span.observedLast?.slice(0,10);
-  return a === b ? format(a) : `${format(a)} – ${format(b)}`;
+  const label=a === b ? format(a) : `${format(a)} – ${format(b)}`;
+  return span.boundaryStatus==='approximate'?`Approx. ${label}`:label;
 }
 function countryEmoji(code) {
   const territory = {'ES-CN':'IC'};
@@ -107,13 +113,131 @@ function spanTitle(span) {
   const travel = span.activity === 'transition' || span.activity === 'travel' || span.kind === 'transit';
   const mode = span.modes?.[0];
   const modeIcon = {car:'🚗',train:'🚊',flight:'✈️',plane:'✈️',air:'✈️',ferry:'⛴️',boat:'⛴️'}[mode];
-  const icon = home ? '' : travel ? (modeIcon || '🧳') : span.kind === 'trip' ? modeIcon || '' : '';
+  const top = span.parentKey === null || span.level === 'top';
+  const icon = top || home ? '' : travel ? (modeIcon || '🧳') : span.kind === 'trip' ? modeIcon || '' : '';
   if (home) name = name.replace(/^At home:\s*/, '');
   if (travel) name = name.replace(/^(Transition|Travel):\s*/, '');
   if (!travel && !home) name = name.replace(/ → /g, ' & ');
   const flags = travel ? [] : [...new Set(span.coreCountries || span.countries || [])].map(countryEmoji).filter(Boolean);
   return [icon, ...flags, name].filter(Boolean).join(' ');
 }
+// A calendar overview of the same authenticated, filtered top-level records.
+// Local dates define the display days; gaps remain gaps, never inferred stays.
+const GANTT_ROWS = [
+  {key:'us-home',name:'United States',kind:'Home',color:'jade'},
+  {key:'north-america-trips',name:'North America',kind:'Trips',color:'terra'},
+  {key:'europe-home',name:'Europe',kind:'Home',color:'blue'},
+  {key:'europe-trips',name:'Europe',kind:'Trips',color:'violet'},
+  {key:'latin-america-trips',name:'Latin America',kind:'Trips',color:'rose'},
+  {key:'africa-trips',name:'Africa',kind:'Trips',color:'sand'},
+  {key:'asia-trips',name:'Asia',kind:'Trips',color:'teal'},
+  {key:'oceania-trips',name:'Oceania',kind:'Trips',color:'sky'},
+  {key:'other-home',name:'Other homes',kind:'Home',color:'jade'},
+  {key:'unlocated-trips',name:'Unlocated',kind:'Trips',color:'terra'},
+  {key:'work',name:'Work',kind:'Trips',color:'gold'},
+];
+const CONTINENT_COUNTRIES = {
+  'north-america': 'US CA GL BM PM',
+  'latin-america': 'MX CR PA GT BZ HN SV NI CU DO HT JM BS BB TT AG DM GD KN LC VC AW CW SX BQ PR VI VG AI MS TC KY GP MQ BL MF AR BO BR CL CO EC FK GF GY PE PY SR UY VE',
+  europe: 'AL AD AT BY BE BA BG HR CY CZ DK EE FO FI FR DE GI GR GG HU IS IE IM IT JE XK LV LI LT LU MT MC MD ME NL MK NO PL PT RO RU SM RS SK SI ES ES-CN SE CH TR UA GB VA AX',
+  africa: 'DZ AO BJ BW BF BI CV CM CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU YT MA MZ NA NE NG RE RW SH ST SN SC SL SO ZA SS SD TZ TG TN UG EH ZM ZW',
+  asia: 'AF AM AZ BH BD BT BN KH CN GE HK IN ID IR IQ IL JP JO KZ KW KG LA LB MO MY MV MN MM NP KP KR OM PK PS PH QA SA SG LK SY TW TJ TH TL TM AE UZ VN YE',
+  oceania: 'AS AU CK FJ PF GU KI MH FM NR NC NZ NU NF MP PW PG PN WS SB TK TO TV VU WF',
+};
+const continentByCountry = new Map(Object.entries(CONTINENT_COUNTRIES).flatMap(([region,codes])=>codes.split(' ').map(code=>[code,region])));
+function overviewCountries(span) {
+  const valid=codes=>(codes||[]).filter(code=>/^[A-Z]{2}(?:-[A-Z0-9]+)?$/.test(code));
+  const core=valid(span.coreCountries);
+  return [...new Set(core.length?core:valid(span.countries))];
+}
+function overviewRow(span) {
+  if(categoryOf(span)==='work')return 'work';
+  const codes=overviewCountries(span), home=categoryOf(span)==='home';
+  if(home)return codes.length&&codes.every(code=>code==='US')?'us-home'
+    :codes.length&&codes.every(code=>continentByCountry.get(code)==='europe')?'europe-home':'other-home';
+  // Curated destination countries exclude airport connections. For a journey
+  // crossing regions, use the region represented by the most destinations;
+  // ties follow the curated country order.
+  const counts=new Map();
+  for(const code of codes){const region=continentByCountry.get(code)||continentByCountry.get(code.split('-')[0]);if(region)counts.set(region,(counts.get(region)||0)+1);}
+  const region=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0];
+  return region?`${region}-trips`:'unlocated-trips';
+}
+function overviewModel(spans, selectedYear) {
+  const value=Number(selectedYear);
+  if(!Number.isInteger(value)||value<1000||value>9998)return null;
+  const start=Date.UTC(value,0,1),end=Date.UTC(value+1,0,1),day=86400000;
+  const date=value=>{
+    const local=typeof value==='string'?value.slice(0,10):'';
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(local))return NaN;
+    return Date.parse(`${local}T00:00:00Z`);
+  };
+  const rows=GANTT_ROWS.map(row=>({...row,items:[],lanes:0}));
+  for(const span of spans){
+    const first=date(span.firstLocalDate||span.observedFirst),last=date(span.lastLocalDate||span.observedLast);
+    if(!Number.isFinite(first)||!Number.isFinite(last)||last<first||last<start||first>=end)continue;
+    const from=Math.max(start,first),to=Math.min(end,last+day);
+    const row=rows.find(row=>row.key===overviewRow(span));
+    row.items.push({span,from,to,left:(from-start)/(end-start)*100,width:(to-from)/(end-start)*100,
+      days:(to-from)/day,continuesBefore:first<start,continuesAfter:last+day>end});
+  }
+  for(const row of rows){
+    const lanes=[];row.items.sort((a,b)=>a.from-b.from||a.to-b.to||String(a.span.key).localeCompare(String(b.span.key)));
+    for(const item of row.items){let lane=lanes.findIndex(until=>until<=item.from);if(lane<0)lane=lanes.length;
+      lanes[lane]=item.to;item.lane=lane;}
+    row.lanes=lanes.length;
+  }
+  const months=Array.from({length:12},(_,i)=>({label:new Intl.DateTimeFormat(undefined,{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(value,i,1))),
+    left:(Date.UTC(value,i,1)-start)/(end-start)*100,width:(Date.UTC(value,i+1,1)-Date.UTC(value,i,1))/(end-start)*100}));
+  return {year:value,days:(end-start)/day,months,rows:rows.filter(row=>row.items.length)};
+}
+function renderYearOverview(spans) {
+  overview.replaceChildren();overview.hidden=true;
+  const model=overviewModel(spans,year.value);
+  if(!model||!model.rows.length)return;
+  const viewport=el('div','overviewViewport');viewport.tabIndex=0;viewport.setAttribute('aria-label','Scrollable year chart');
+  const grid=el('div','overviewGrid');
+  const axis=el('div','overviewAxis');axis.appendChild(el('div','overviewLabel overviewAxisLabel'));
+  const months=el('div','overviewMonths');
+  for(const month of model.months){const label=el('span','overviewMonth',month.label);label.style.left=`${month.left}%`;label.style.width=`${month.width}%`;months.appendChild(label);}
+  axis.appendChild(months);grid.appendChild(axis);
+  for(const row of model.rows){
+    const line=el('div',`overviewRow ${row.color}`);const label=el('div','overviewLabel');label.append(el('span','overviewRegion',row.name),el('span','overviewKind',row.kind));line.appendChild(label);
+    const track=el('div','overviewTrack');track.style.height=`${row.lanes*36+14}px`;
+    for(const month of model.months){const mark=el('span','overviewGridline');mark.style.left=`${month.left}%`;mark.setAttribute('aria-hidden','true');track.appendChild(mark);}
+    for(const item of row.items){
+      const flags=overviewCountries(item.span).map(countryEmoji).filter(Boolean).join(' ');
+      const name=plainName(item.span)||'Unclassified period';const purpose=categoryOf(item.span)==='work'?' · Work':'';
+      const caption=`${flags} ${name} · ${dateLabel(item.span)}${purpose}`.trim();
+      const bar=el('button',`overviewBar${item.width<3?' compact':''}${item.width<8?' short':''}${purpose?' businessBand':''}${item.continuesBefore?' continuesBefore':''}${item.continuesAfter?' continuesAfter':''}${item.left<2?' atStart':''}${item.left+item.width>98?' atEnd':''}`);
+      bar.type='button';bar.setAttribute('aria-label',caption);
+      bar.style.left=`min(${item.left}%, calc(100% - 6px))`;bar.style.width=`${item.width}%`;bar.style.top=`${item.lane*36+7}px`;
+      const country=el('span','overviewFlags',flags);const title=el('span','overviewName',name);bar.append(country,title);
+      const tooltip=el('span','overviewTooltip',caption);tooltip.setAttribute('aria-hidden','true');bar.appendChild(tooltip);
+      const hide=()=>bar.classList.toggle('showTooltip',false);
+      const show=()=>{
+        const rect=bar.getBoundingClientRect(),box=tooltip.getBoundingClientRect();
+        const width=document.documentElement.clientWidth;
+        tooltip.style.left=`${Math.max(8,Math.min(rect.left+rect.width/2-box.width/2,width-box.width-8))}px`;
+        tooltip.style.top=`${rect.top>=box.height+12?rect.top-box.height-8:rect.bottom+8}px`;
+        bar.classList.add('showTooltip');
+      };
+      bar.addEventListener('mouseenter',show);bar.addEventListener('focus',show);
+      bar.addEventListener('mouseleave',hide);bar.addEventListener('blur',hide);
+      bar.addEventListener('keydown',event=>{if(event.key==='Escape')hide();});
+      viewport.addEventListener('scroll',hide);
+      bar.addEventListener('click',()=>{hide();const target=document.getElementById(`timeline-span-${item.span.key}`);if(!target)return;
+        if(target.tagName.toLowerCase()==='details')target.open=true;
+        target.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
+        target.querySelector('summary')?.focus();
+      });
+      track.appendChild(bar);
+    }
+    line.appendChild(track);grid.appendChild(line);
+  }
+  viewport.appendChild(grid);overview.append(viewport);overview.hidden=false;
+}
+
 function oldestFirst(rows) {
   return [...rows].sort((a,b) => (a.observedFirst || a.firstLocalDate || '').localeCompare(b.observedFirst || b.firstLocalDate || '') || (a.key || '').localeCompare(b.key || ''));
 }
@@ -121,7 +245,7 @@ function tags(span) {
   const result = [];
   const top = span.parentKey === null || span.level === 'top';
   const category = top ? categoryOf(span) : null;
-  if (top) result.push([CATEGORIES[category], category==='business'?'business':'']);
+  if (top) result.push([CATEGORIES[category], category==='work'?'business':'']);
   else if (span.activity === 'home') result.push(['Home','']);
   if (span.tripType === 'day-trip') result.push(['Day trip','']);
   if (span.tripType === 'overnight-trip') result.push(['Overnight trip','']);
@@ -129,8 +253,8 @@ function tags(span) {
   else if (span.role === 'airport-connection') result.push(['Flight connection','']);
   else if (span.role === 'return-transit') result.push(['Return journey','']);
   else if (span.role === 'day-visit') result.push(['Day visit','']);
-  if (span.purpose === 'business' && category !== 'business') result.push(['Business','business']);
-  else if (span.purpose === 'mixed' && category !== 'business') result.push(['Includes business','business']);
+  if (['work','business'].includes(span.purpose) && category !== 'work') result.push(['Work','business']);
+  else if (span.purpose === 'mixed' && category !== 'work') result.push(['Includes work','business']);
   return result;
 }
 // Keep distinct visits in the data, but show one row for each same-day
@@ -157,6 +281,7 @@ function renderSpans(container, spans) {
 }
 function renderSpan(span, rowTags = tags(span)) {
   const details = el(span.childCount ? 'details' : 'article',`span ${span.activity === 'home' ? 'home' : span.activity === 'transition' ? 'transition' : 'trip'}`);
+  details.id=`timeline-span-${span.key}`;
   const summary = el(span.childCount ? 'summary' : 'div',span.childCount ? '' : 'span-summary'); summary.appendChild(el('span','arrow'));
   const main = el('div','span-main'); const title = el('div','name',spanTitle(span)); main.appendChild(title);
   const labels = el('div','tags'); for (const [text,style] of rowTags) labels.appendChild(el('span',`tag ${style}`,text));
@@ -229,7 +354,7 @@ function startRename(span, title) {
   input.setAttribute('aria-label','Name');
   title.replaceChildren(input); input.focus(); input.select();
   let busy = false;
-  const finish = () => { title.textContent = spanTitle(span); };
+  const finish = () => { title.textContent = spanTitle(span);renderYearOverview(topRows.filter(row=>!hiddenCategories.has(categoryOf(row)))); };
   input.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); });
   input.addEventListener('keyup', event => { if (event.key === ' ') event.preventDefault(); });
   input.addEventListener('keydown', async event => {
@@ -257,7 +382,7 @@ async function deleteRow(span, row) {
   }
 }
 async function loadSpans(reset = false) {
-  if (reset) { version++; controller.abort(); controller = new AbortController(); list.replaceChildren(); topRows=[]; nextCursor=null; }
+  if (reset) { version++; controller.abort(); controller = new AbortController(); list.replaceChildren(); overview.replaceChildren();overview.hidden=true;topRows=[]; nextCursor=null; }
   const stamp = version; more.disabled = true; status.textContent='Loading timeline…';
   const query = new URLSearchParams({limit:'100'});
   if (year.value !== 'all') { query.set('from',`${year.value}-01-01`);query.set('to',`${Number(year.value)+1}-01-01`); }
@@ -288,6 +413,7 @@ async function initialize() {
     const all=el('option','','All years');all.value='all';year.appendChild(all);
     if([...year.options].some(option=>option.value===previous))year.value=previous;
     else if(data.years.length)year.value=String(Math.max(...data.years));
+    updateYearArrows();
     panel.hidden=false;controls.hidden=false;await loadSpans(true);
   } catch(error) {
     if(error.message!=='sign-in'&&error.name!=='AbortError')status.textContent='The timeline is unavailable. Try again shortly.';
@@ -297,7 +423,28 @@ async function initialize() {
 // a new window starts on the latest year.
 const YEAR_KEY='timeline-year';
 function savedYear(){try{return sessionStorage.getItem(YEAR_KEY)||'';}catch{return '';}}
-year.addEventListener('change',()=>{try{sessionStorage.setItem(YEAR_KEY,year.value);}catch{}loadSpans(true);});
+function availableYears() {
+  return [...year.options].map(option=>Number(option.value)).filter(Number.isFinite).sort((a,b)=>a-b);
+}
+function updateYearArrows() {
+  const years=availableYears(), index=years.indexOf(Number(year.value));
+  previousYear.disabled=index<=0;
+  nextYear.disabled=index<0 || index>=years.length-1;
+}
+function selectYear() {
+  updateYearArrows();
+  try{sessionStorage.setItem(YEAR_KEY,year.value);}catch{}
+  return loadSpans(true);
+}
+function stepYear(direction) {
+  const years=availableYears(), index=years.indexOf(Number(year.value));
+  if(index<0 || !years[index+direction])return;
+  year.value=String(years[index+direction]);
+  return selectYear();
+}
+year.addEventListener('change',selectYear);
+previousYear.addEventListener('click',()=>stepYear(-1));
+nextYear.addEventListener('click',()=>stepYear(1));
 more.addEventListener('click',()=>loadSpans());
 document.getElementById('check-again').addEventListener('click',initialize);
 window.addEventListener('pagehide',clearPrivateView);

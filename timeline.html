@@ -15,7 +15,9 @@
     <header class="headlineWrap hasActions">
       <h1 class="headline">📆 Timeline</h1>
       <div id="timeline-controls" class="headerActions" hidden>
+        <button id="previous-year" class="pillToggle yearArrow" type="button" aria-label="Previous year" title="Previous year" disabled>←</button>
         <select id="year" class="pillToggle" aria-label="Year"></select>
+        <button id="next-year" class="pillToggle yearArrow" type="button" aria-label="Next year" title="Next year" disabled>→</button>
         <button id="options" class="pillToggle filterToggle" type="button" aria-haspopup="dialog">Options</button>
       </div>
     </header>
@@ -25,6 +27,7 @@
       <button id="check-again" type="button">Check again</button>
     </section>
     <section id="timeline-panel" hidden aria-label="Your timeline">
+      <section id="year-overview" class="yearOverview" hidden aria-label="Year at a glance"></section>
       <div id="spans" aria-label="Timeline spans"></div>
       <button id="load-more" type="button" hidden>Show earlier spans</button>
     </section>
@@ -38,8 +41,7 @@
     <div class="filterCheckboxes">
       <label><input id="show-home" type="checkbox" checked> Home</label>
       <label><input id="show-trips" type="checkbox" checked> Trips</label>
-      <label><input id="show-business" type="checkbox" checked> Business</label>
-      <label><input id="show-flights" type="checkbox" checked> Flights</label>
+      <label><input id="show-work" type="checkbox" checked> Work</label>
     </div>
   </dialog>
   <script type="module" src="timeline.js"></script>
