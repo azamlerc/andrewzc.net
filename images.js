@@ -279,6 +279,7 @@ export async function uploadImagesFlow({
   list,
   key,
   files,
+  deferTripTagging = false,
   setStatus,
   onRenderPending,
   onComplete,
@@ -313,7 +314,7 @@ export async function uploadImagesFlow({
     }
 
     setStatus("Finalizing images…");
-    const completed = await completeImages(list, key, uploads.map(upload => upload.filename));
+    const completed = await completeImages(list, key, uploads.map(upload => upload.filename), { deferTripTagging });
     clearPendingThumbUrls();
     onComplete(completed.entity);
     setStatus("Images uploaded.", "ok");

@@ -68,6 +68,7 @@ let original = null;
 let isCreateMode = false;
 let referenceAutocompleteNames = [];
 let tripAutocompleteKeys = [];
+let tagTripOnSave = false;
 let dragDepth = 0;
 let linkEnrichment = null;
 
@@ -536,17 +537,24 @@ async function uploadImages(files) {
       includeLocation: !elLocation.value.trim(),
       includeDate: !elDateVisited.value.trim(),
     });
+    const savedDate = original.dateVisited || "";
+    const deferTripTagging = !savedDate || elDateVisited.value.trim() !== savedDate;
     await uploadImagesFlow({
       list: LIST,
       key: KEY,
       files: picked,
+      deferTripTagging,
       setStatus,
       onRenderPending(pendingFiles) {
         updateImageSection(original, pendingFiles);
       },
       onComplete(entity) {
         const draft = currentFormEntity();
+        const previousTrips = tripsValue(original);
         original = normalizeEntity(entity);
+        const addedTrips = original.trips.filter(trip => !previousTrips.includes(trip));
+        draft.trips = [...new Set([...draft.trips, ...addedTrips])];
+        tagTripOnSave ||= deferTripTagging;
         populateFields(draft);
         setHeaderFromEntity(draft);
         updateImageSection(original);
@@ -785,6 +793,8 @@ async function save() {
   try { cur = currentFormEntity(); }
   catch (err) { setStatus(err.message, "error"); return false; }
   const patch = diffPatch(original, cur);
+  const tagTripFromVisitDate = !isCreateMode && tagTripOnSave && Boolean(cur.dateVisited);
+  if (tagTripFromVisitDate) patch.dateVisited = cur.dateVisited;
 
   const keys = Object.keys(patch);
   if (keys.length === 0 && !isCreateMode) {
@@ -812,7 +822,8 @@ async function save() {
         history.replaceState(null, "", nextUrl.toString());
       }
     } else {
-          updated = await updateEntity(LIST, KEY, patch);
+      updated = await updateEntity(LIST, KEY, patch, { tagTripFromVisitDate });
+      tagTripOnSave = false;
     }
 
     original = normalizeEntity(updated);
@@ -846,6 +857,7 @@ function duplicateEntity() {
   });
   KEY = "";
   isCreateMode = true;
+  tagTripOnSave = false;
 
   populateForm(original);
   elHeadline.textContent = "✏️ New";

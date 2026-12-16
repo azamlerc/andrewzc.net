@@ -1,0 +1,345 @@
+/* Hit or Miss Airlines, circa 1996 */
+
+body {
+  margin: 0;
+  padding: 16px 8px 40px;
+  color: #000;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 16px;
+  /* tiled sky */
+  background-color: #6fa8dc;
+  background-image:
+    radial-gradient(ellipse 34px 16px at 30px 40px, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 22px 14px at 58px 34px, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 26px 12px at 120px 110px, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 18px 10px at 142px 104px, #fff 60%, transparent 62%),
+    linear-gradient(#5b9bd5, #8fc1ea);
+  background-size: 180px 160px, 180px 160px, 180px 160px, 180px 160px, 180px 160px;
+}
+
+a { color: #0000ee; }
+a:visited { color: #551a8b; }
+tt, pre { font-family: Monaco, "Courier New", Courier, monospace; }
+
+#page {
+  max-width: 1000px;
+  margin: 0 auto;
+  background: #c0c0c0;
+  border: 3px outset #e0e0e0;
+  padding: 14px 18px 20px;
+}
+
+.center { text-align: center; }
+.small { font-size: 13px; }
+
+/* masthead */
+.masthead { text-align: center; padding: 6px 0 10px; }
+.logo { font-family: "Arial Black", Arial, Helvetica, sans-serif; font-weight: 900; line-height: 1; }
+.logo .jet { font-size: 46px; color: #c00; display: inline-block; transform: rotate(-20deg); vertical-align: middle; }
+.logo .name {
+  font-size: 44px;
+  color: #000080;
+  text-shadow: 3px 3px 0 #ffcc00;
+  vertical-align: middle;
+  font-style: italic;
+}
+.tagline { font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 18px; color: #800000; margin-top: 6px; }
+.byline { font-style: italic; font-size: 15px; margin-top: 6px; }
+
+.blink {
+  color: #fff; background: #f00; font-size: 12px; padding: 0 4px; margin-left: 4px;
+  vertical-align: 3px; animation: blink 1s steps(1) infinite;
+}
+@keyframes blink { 50% { visibility: hidden; } }
+
+.marquee {
+  display: block;
+  background: #000;
+  color: #0f0;
+  font-family: "Courier New", Courier, monospace;
+  font-weight: bold;
+  padding: 3px 0;
+  border: 2px inset #808080;
+}
+
+.rainbow {
+  height: 6px;
+  margin: 12px 0;
+  background: linear-gradient(90deg, #f00, #f90, #ff0, #0c0, #09f, #00c, #909);
+  border: 1px solid #808080;
+}
+
+/* two columns */
+.cockpit { display: flex; gap: 16px; align-items: flex-start; }
+.left { flex: 1 1 auto; min-width: 0; }
+.right { flex: 0 0 auto; width: 350px; }
+
+@media (max-width: 900px) {
+  .cockpit { flex-direction: column; align-items: stretch; }
+  .screen { height: 420px; font-size: 11px; }
+  .logo .name { font-size: 34px; }
+  .right { width: 100%; }
+}
+
+/* the Macintosh console window */
+.macwin {
+  position: relative;
+  background: #fff;
+  border: 1px solid #000;
+  box-shadow: 2px 2px 0 #000;
+}
+.titlebar {
+  display: flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 4px;
+  border-bottom: 1px solid #000;
+  background: #fff;
+  font-family: Chicago, Charcoal, Geneva, "Helvetica Neue", Arial, sans-serif;
+  font-weight: bold;
+  font-size: 12px;
+  user-select: none;
+}
+.titlebar .stripes {
+  flex: 1;
+  height: 11px;
+  background: repeating-linear-gradient(#000 0 1px, #fff 1px 2px);
+}
+.macwin:not(.focused) .titlebar .stripes,
+.macwin:not(.focused) .closebox { visibility: hidden; }
+.macwin:not(.focused) .wintitle { color: #808080; }
+.closebox {
+  width: 11px; height: 11px; border: 1px solid #000; background: #fff;
+  margin: 0 6px 0 4px; box-sizing: border-box; box-shadow: 1px 1px 0 #fff, -1px -1px 0 #fff;
+}
+.wintitle { padding: 0 8px; white-space: nowrap; }
+
+.screen {
+  height: 520px;
+  overflow: auto;
+  padding: 4px 6px;
+  font-family: Monaco, "Courier New", Courier, monospace;
+  font-size: 12px;
+  line-height: 15px;
+  white-space: pre;
+  cursor: text;
+}
+.cursor { background: #000; }
+.macwin.focused .cursor { animation: blink 1s steps(1) infinite; }
+.macwin:not(.focused) .cursor { background: none; outline: 1px solid #000; outline-offset: -1px; }
+
+.kbd {
+  position: absolute;
+  left: 0; bottom: 0;
+  width: 1px; height: 1px;
+  opacity: 0;
+  border: 0; padding: 0; resize: none;
+  font-size: 16px; /* stops iOS zooming */
+}
+
+.exitnote {
+  display: none;
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  background: #ffffcc;
+  border-top: 1px solid #000;
+  padding: 3px 6px;
+  font-family: Geneva, Arial, sans-serif;
+  font-size: 12px;
+}
+.macwin.exited .exitnote { display: block; }
+
+/* the header file panel */
+.header-panel {
+  margin-top: 14px;
+  background: #ffffe0;
+  border: 2px inset #e0e0e0;
+  padding: 6px 10px 10px;
+}
+.hp-title { font-family: Geneva, Arial, sans-serif; font-weight: bold; font-size: 13px; margin-bottom: 4px; }
+.header-panel pre { margin: 0 0 8px; font-size: 12px; line-height: 22px; color: #000080; overflow-x: auto; }
+.header-panel select { font-family: inherit; font-size: 12px; }
+
+button.bevel {
+  font-family: Geneva, Arial, sans-serif;
+  font-size: 13px;
+  font-weight: bold;
+  background: #e0e0e0;
+  border: 2px outset #fff;
+  border-radius: 6px;
+  padding: 3px 14px;
+  cursor: pointer;
+}
+button.bevel:active { border-style: inset; }
+
+/* right-hand panels */
+.panel {
+  background: #fff;
+  border: 2px inset #e0e0e0;
+  padding: 8px;
+  margin-bottom: 14px;
+}
+.panel-title {
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: bold;
+  background: #000080;
+  color: #fff;
+  padding: 2px 6px;
+  margin: -8px -8px 8px;
+}
+.panel-title.small { margin: 10px -8px 6px; font-size: 13px; }
+.free { text-align: center; font-family: Arial, Helvetica, sans-serif; font-size: 13px; margin-top: 6px; }
+
+/* the plane */
+.plane {
+  --seat: 30px;
+  --aisle: 14px;
+  --rownum: 18px;
+  position: relative;
+  display: flex;
+  justify-content: safe center;
+  padding: 4px 30px;
+  overflow-x: auto;
+}
+.fuselage { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: stretch; }
+.nose {
+  height: 64px;
+  background: #f4f4f4;
+  border: 2px solid #404040;
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  position: relative;
+}
+.windscreen {
+  position: absolute; left: 50%; top: 20px; width: 44px; height: 12px; margin-left: -22px;
+  background: #336; border-radius: 50% 50% 4px 4px;
+}
+.cabin {
+  display: grid;
+  gap: 3px;
+  padding: 4px 4px 8px;
+  background: #f4f4f4;
+  border-left: 2px solid #404040;
+  border-right: 2px solid #404040;
+}
+.tail {
+  height: 40px;
+  background: #f4f4f4;
+  border: 2px solid #404040;
+  border-top: 0;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  margin: 0 22%;
+}
+.wing {
+  position: absolute;
+  top: 34%;
+  width: 34px;
+  height: 120px;
+  background: linear-gradient(#b8b8b8, #8c8c8c);
+  z-index: -1;
+}
+.wing-l { left: -30px; clip-path: polygon(100% 0, 100% 55%, 0 100%, 0 78%); }
+.wing-r { right: -30px; clip-path: polygon(0 0, 0 55%, 100% 100%, 100% 78%); }
+
+.rownum, .colhead {
+  font-family: Geneva, Arial, sans-serif;
+  font-size: 10px;
+  text-align: center;
+  align-self: center;
+  color: #404040;
+}
+.colhead { font-weight: bold; }
+.colhead.window { color: #06c; }
+.colhead.aisle { color: #c60; }
+.seat {
+  height: 24px;
+  border: 1px solid #808080;
+  border-radius: 6px 6px 3px 3px;
+  background: #dcdcdc;
+  font-family: Geneva, Arial, sans-serif;
+  font-size: var(--seat-font, 9px);
+  line-height: 22px;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: default;
+  transition: opacity 0.15s;
+}
+.seat.taken { border-color: #000; color: #000; }
+.seat.hl { outline: 2px solid #000; outline-offset: 0; }
+.seat.dim { opacity: 0.35; }
+
+/* passenger and standby lists */
+.manifest, .standby {
+  margin: 0;
+  padding-left: 0;
+  font-size: 14px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.manifest { list-style: none; }
+.standby { padding-left: 24px; max-height: 140px; }
+.manifest li { padding: 1px 2px; cursor: default; }
+.manifest li.hl { background: #ffffcc; }
+.swatch { display: inline-block; width: 10px; height: 10px; border: 1px solid #000; margin-right: 5px; }
+.dim-text { color: #555; font-size: 12px; }
+
+/* instructions */
+h2 {
+  text-align: center;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #000080;
+  margin: 10px 0 12px;
+}
+.bullet { color: #c00; }
+.howto {
+  width: 100%;
+  background: #fff;
+  border: 3px ridge #e0e0e0;
+  font-size: 15px;
+}
+.howto th {
+  background: #800000;
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+  text-align: left;
+  padding: 3px 8px;
+}
+.howto td { padding: 5px 8px; vertical-align: top; border-bottom: 1px solid #ddd; }
+.howto td.k {
+  width: 26px;
+  text-align: center;
+  font-family: Monaco, "Courier New", monospace;
+  font-weight: bold;
+  background: #ffffcc;
+  border-right: 1px solid #ddd;
+}
+.howto ul { margin: 2px 0; padding-left: 22px; }
+.howto li { margin: 3px 0; }
+
+.source { font-size: 14px; margin: 14px 0 0; }
+
+/* footer */
+.footer { text-align: center; font-size: 15px; }
+.badges { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.badge {
+  display: inline-block;
+  width: 120px;
+  padding: 3px 2px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 10px;
+  line-height: 12px;
+  border: 2px outset #fff;
+}
+.b1 { background: #000060; color: #fff; }
+.b2 { background: #fff; color: #000; }
+.b3 { background: #f0f0f0; color: #000; }
+.counter {
+  font-family: "Courier New", Courier, monospace;
+  font-weight: bold;
+  background: #000;
+  color: #f33;
+  padding: 1px 4px;
+  letter-spacing: 2px;
+  border: 2px inset #808080;
+}

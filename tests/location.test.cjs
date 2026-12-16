@@ -27,7 +27,7 @@ async function editor() {
     window: { addEventListener() {} },
     renderImages() {},
     async createEntity(list, payload) { writes.push({ list, payload }); return { ...payload, list, key: 'created' }; },
-    async updateEntity(list, key, payload) { writes.push({ list, key, payload }); return { ...payload, list, key }; },
+    async updateEntity(list, key, payload, options) { writes.push({ list, key, payload, options }); return { ...payload, list, key }; },
     history: { replaceState() {} },
   });
   const source = fs.readFileSync(require.resolve('../edit.js'), 'utf8')
@@ -117,8 +117,9 @@ test('upload takes GPS and capture date from the first photo and looks up its ci
     assert.deepEqual([lat, lon], [40.5, -73.5]);
     return { results: [{ name: 'City' }] };
   };
-  app.context.uploadImagesFlow = async ({ files, onComplete }) => {
+  app.context.uploadImagesFlow = async ({ files, deferTripTagging, onComplete }) => {
     assert.deepEqual(Array.from(files), [first, second]);
+    assert.equal(deferTripTagging, true);
     onComplete({ ...entity, images: ['first.jpg', 'second.jpg'] });
   };
   await app.context.uploadImages([first, second]);
@@ -132,6 +133,24 @@ test('upload takes GPS and capture date from the first photo and looks up its ci
   assert.deepEqual(plain(app.writes[0].payload), {
     location: point(-73.5, 40.5), city: 'City', dateVisited: '2024-06-05',
   });
+  assert.equal(app.writes[0].options.tagTripFromVisitDate, true);
+});
+
+test('upload keeps the returned trip tag alongside unsaved manual trip edits', async () => {
+  const app = await editor();
+  const entity = { name: 'Bridge', dateVisited: '2024-06-05', trips: ['existing'] };
+  app.setOriginal(entity);
+  app.node('trips').value = 'existing manual';
+  app.context.readPhotoMetadata = async () => ({});
+  app.context.uploadImagesFlow = async ({ deferTripTagging, onComplete }) => {
+    assert.equal(deferTripTagging, false);
+    onComplete({ ...entity, trips: ['existing', 'matched'], images: ['test.jpg'] });
+  };
+  await app.context.uploadImages([{ type: 'image/jpeg' }]);
+  assert.equal(app.node('trips').value, 'existing manual matched');
+  await app.context.save();
+  assert.deepEqual(plain(app.writes[0].payload), { trips: ['existing', 'manual', 'matched'] });
+  assert.equal(app.writes[0].options.tagTripFromVisitDate, false);
 });
 
 test('upload preserves existing fields and fields entered during upload', async () => {

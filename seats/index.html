@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="andrewzc" content="exclude" />
+    <link rel="stylesheet" type="text/css" href="index.css" />
+    <title>✈️ Hit or Miss Airlines</title>
+  </head>
+  <body>
+    <div id="page">
+
+      <div class="masthead">
+        <div class="logo">
+          <span class="jet">✈</span>
+          <span class="name">Hit or Miss Airlines</span>
+        </div>
+        <div class="tagline">Reservation Processing System <span class="blink">NEW!</span></div>
+        <div class="byline">
+          by Andrew Carhart<br />
+          Computer Science 106A &bull; Professor Robert Plummer &bull; Assignment 7 &bull; October 10, 1996
+        </div>
+      </div>
+
+      <marquee scrollamount="4" class="marquee">
+        *** Now boarding: Hit or Miss Airlines flight 106A *** Reservations processed on a genuine Macintosh&reg;
+        *** Window, aisle AND middle seats available *** No PCs were used in the making of this airline ***
+      </marquee>
+
+      <div class="rainbow"></div>
+
+      <div class="cockpit">
+
+        <div class="left">
+          <div id="win" class="macwin">
+            <div class="titlebar">
+              <span class="closebox"></span>
+              <span class="stripes"></span>
+              <span id="wintitle" class="wintitle">Hit or Miss</span>
+              <span class="stripes"></span>
+            </div>
+            <div id="screen" class="screen"><span id="cursor" class="cursor">&nbsp;</span></div>
+            <textarea id="kbd" class="kbd" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Console input"></textarea>
+            <div class="exitnote">Program exited. Press any key to fly again.</div>
+          </div>
+
+          <div class="header-panel">
+            <div class="hp-title">Hit_or_Miss_Main.h</div>
+            <pre>/* P l a n e   s i z e   c o n s t a n t s */
+#define NUM_ROWS  <select id="hdr-rows"></select>  /* Must be greater than 0 */
+#define NUM_SEATS <select id="hdr-seats"></select>  /* Must be between 1 and 15 */</pre>
+            <button id="hdr-make" class="bevel">Make &amp; Run</button>
+          </div>
+        </div>
+
+        <div class="right">
+          <div class="panel">
+            <div class="panel-title">Seat Map</div>
+            <div id="plane" class="plane">
+              <div class="fuselage">
+                <div class="wing wing-l"></div>
+                <div class="wing wing-r"></div>
+                <div class="nose"><div class="windscreen"></div></div>
+                <div id="cabin" class="cabin"></div>
+                <div class="tail"></div>
+              </div>
+            </div>
+            <div class="free"><b id="free">72</b> of <span id="total">72</span> seats free</div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">Passengers</div>
+            <ul id="manifest" class="manifest"></ul>
+            <div class="panel-title small">Standby</div>
+            <ol id="standby" class="standby"></ol>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="rainbow"></div>
+
+      <h2><span class="bullet">&#9733;</span> How to Fly Hit or Miss <span class="bullet">&#9733;</span></h2>
+
+      <table class="howto" cellspacing="0">
+        <tr><th colspan="2">Commands</th></tr>
+        <tr><td colspan="2">Click the console window, type a letter at <tt>What is your command? &gt;</tt> and press Return.</td></tr>
+        <tr><td class="k">R</td><td>Reserve seats. Type the party's name, how many people, and optionally a seat preference: <tt>fogg 3</tt> or <tt>smith 1 w</tt>. Preferences are <tt>w</tt>indow, <tt>a</tt>isle or <tt>m</tt>iddle, and only count for parties of one.</td></tr>
+        <tr><td class="k">C</td><td>Cancel a reservation by name. Anyone on standby who now fits is seated straight away.</td></tr>
+        <tr><td class="k">P</td><td>Print the seating chart.</td></tr>
+        <tr><td class="k">L</td><td>Print the passenger list.</td></tr>
+        <tr><td class="k">E</td><td>Look up one passenger or standby by name.</td></tr>
+        <tr><td class="k">A</td><td>Count the free seats.</td></tr>
+        <tr><td class="k">S</td><td>Show the standby list.</td></tr>
+        <tr><td class="k">F</td><td>Read a reservation file. The disk has <tt>res.txt</tt> (21 parties), <tt>big.txt</tt> and <tt>pack.txt</tt>.</td></tr>
+        <tr><td class="k">Q</td><td>Quit. Press any key to start a new flight.</td></tr>
+
+        <tr><th colspan="2">Good to know</th></tr>
+        <tr><td colspan="2">
+          <ul>
+            <li>Names are one word of letters and digits, and capitals matter. Each party needs its own name.</li>
+            <li>If no row has enough empty seats side by side, you can <b>B</b>reak the party up, put it on <b>S</b>tandby, or <b>C</b>ancel. Parties loaded from a file go straight to standby.</li>
+            <li>The standby list holds 20 parties.</li>
+            <li>Typing something that isn't a number where the party size goes ends the program, as it did in 1996.</li>
+            <li>Change the plane in <tt>Hit_or_Miss_Main.h</tt> and press <b>Make &amp; Run</b>. The aisles move to suit the width. Try 16.</li>
+            <li>Hover over a seat or a passenger to see the whole party.</li>
+          </ul>
+        </td></tr>
+
+        <tr><th colspan="2">Known issues (as shipped)</th></tr>
+        <tr><td colspan="2">
+          <ul>
+            <li>Seats on either side of the aisle count as next to each other.</li>
+            <li>A party that gets broken up can wrap from the end of one row into the start of the next, which shows up as seats like <tt>E-H</tt>.</li>
+            <li>When a seat frees up, a smaller party further down the standby list can be seated ahead of a larger one.</li>
+          </ul>
+        </td></tr>
+      </table>
+
+      <p class="center source">
+        Original source:
+        <a href="source/Hit_or_Miss_Main.c">Hit_or_Miss_Main.c</a> |
+        <a href="source/Hit_or_Miss_Main.h">Hit_or_Miss_Main.h</a> |
+        <a href="source/Hit_or_Miss_Engine.c">Hit_or_Miss_Engine.c</a> |
+        <a href="source/Hit_or_Miss_Engine.h">Hit_or_Miss_Engine.h</a> |
+        <a href="source/res.txt">res.txt</a>
+      </p>
+
+      <div class="rainbow"></div>
+
+      <div class="footer">
+        <div class="badges">
+          <span class="badge b1">Best viewed with<br /><b>Netscape Navigator 3.0</b></span>
+          <span class="badge b2">Made with<br /><b>THINK C</b></span>
+          <span class="badge b3">Made on a<br /><b>Macintosh</b></span>
+        </div>
+        <p>You have visited this page <span id="counter" class="counter">000001</span> <span id="counter-label">time</span>.</p>
+        <p class="small">Written in C in 1996. Ported to the web in 2026, menus and bugs intact.<br />
+        <a href="/">Back to andrewzc.net</a></p>
+      </div>
+
+    </div>
+    <script src="index.js"></script>
+  </body>
+</html>

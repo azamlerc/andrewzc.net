@@ -35,8 +35,9 @@ export function createEntity(list, payload) {
   });
 }
 
-export function updateEntity(list, key, patch) {
-  return api(`/entities/${encodeURIComponent(list)}/${encodeURIComponent(key)}`, {
+export function updateEntity(list, key, patch, { tagTripFromVisitDate = false } = {}) {
+  const query = tagTripFromVisitDate ? "?tagTripFromVisitDate=1" : "";
+  return api(`/entities/${encodeURIComponent(list)}/${encodeURIComponent(key)}${query}`, {
     method: "PUT",
     body: JSON.stringify(patch)
   });
@@ -69,10 +70,10 @@ export function presignImages(list, key, count) {
   });
 }
 
-export function completeImages(list, key, filenames) {
+export function completeImages(list, key, filenames, { deferTripTagging = false } = {}) {
   return api(`/entities/${encodeURIComponent(list)}/${encodeURIComponent(key)}/images/complete`, {
     method: "POST",
-    body: JSON.stringify({ filenames })
+    body: JSON.stringify({ filenames, ...(deferTripTagging ? { deferTripTagging } : {}) })
   });
 }
 

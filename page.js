@@ -24,6 +24,8 @@ const FILTER_SORT_OPTIONS = [
   { value: "reference", label: "Reference" },
   { value: "distance", label: "Distance" },
   { value: "dateVisited", label: "Date Visited", descending: true },
+  { value: "dateCreated", label: "Date Created", descending: true },
+  { value: "dateModified", label: "Date Modified", descending: true },
   { value: "countries", label: "Country" },
   { value: "states", label: "State" },
 ];
@@ -1139,6 +1141,18 @@ function compareValues(av, bv, { numeric = false, descending = false, ignoreLead
   return descending ? -out : out;
 }
 
+function entitySortTimestamp(entity, key) {
+  const values = key === "dateCreated"
+    ? [entity?.dateCreated, entity?.createdAt, entity?.dateAdded]
+    : [entity?.dateModified, entity?.updatedAt];
+  for (const value of values) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) continue;
+    const time = Date.parse(value);
+    if (Number.isFinite(time)) return time;
+  }
+  return null;
+}
+
 function compareLocations(aEntity, bEntity, descending = false) {
   const a = entityCoords(aEntity);
   const b = entityCoords(bEntity);
@@ -1224,6 +1238,10 @@ function buildComparator(sortSpec, tags) {
         if (k.descending) c = -c;
       } else if (k.isLocation) {
         c = compareLocations(a, b, k.descending);
+      } else if (k.key === "dateCreated" || k.key === "dateModified") {
+        c = compareValues(entitySortTimestamp(a, k.key), entitySortTimestamp(b, k.key), {
+          numeric: true, descending: k.descending,
+        });
       } else {
         c = compareValues(a?.[k.valueKey], b?.[k.valueKey], {
           numeric: k.numeric,
@@ -1261,6 +1279,11 @@ function groupPlaces(entities) {
   return groups;
 }
 
+function sortsByEntityDate(listInfo) {
+  const primary = normalizeSortParts(listInfo.sort, listInfo.tags)[0]?.replace(/^[-+]/, "");
+  return ["dateVisited", "dateCreated", "dateModified"].includes(primary);
+}
+
 function sortedGroups(listInfo, entities, listCtx) {
   const list = [...entities];
 
@@ -1283,7 +1306,7 @@ function sortedGroups(listInfo, entities, listCtx) {
     const today = new Date().toISOString().slice(0, 10);
     const future = list.filter(e => e.prefixDate > today);
     const past = list.filter(e => e.prefixDate <= today);
-    groups = [past, future.slice().reverse()];
+    groups = [past, sortsByEntityDate(listInfo) ? future : future.slice().reverse()];
   } else if (typeof listInfo.nearDistance === "number") {
     const nearDistance = listInfo.nearDistance;
     const been = list.filter(e => e.been === true && (Number(e.distance) || 0) < nearDistance);
@@ -1883,6 +1906,7 @@ function renderPage(listInfo, entities, { pageId, isAdmin, editMode }) {
 
   const groups = sortedGroups(listInfo, entities, listCtx);
   const hasNamedSections = Array.isArray(listInfo.sections);
+  const showProjectYears = pageId === "projects" && listInfo.group === "date" && !sortsByEntityDate(listInfo);
   let renderedGroupCount = 0;
 
   groups.forEach((group, idx) => {
@@ -1904,7 +1928,7 @@ function renderPage(listInfo, entities, { pageId, isAdmin, editMode }) {
       items.append(el("div", { class: "caption" }, text(groupHeader)));
     }
 
-    const sections = pageId === "projects" && listInfo.group === "date" && idx === 0
+    const sections = showProjectYears && idx === 0
       ? projectYearSections(group)
       : [{ year: null, entities: group }];
     sections.forEach((section, sectionIndex) => {
